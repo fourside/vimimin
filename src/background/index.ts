@@ -7,6 +7,29 @@ import type {
 } from "../shared/messages.js";
 import { isContentMessage } from "../shared/messages.js";
 
+declare const __E2E__: boolean;
+
+/**
+ * E2E-only fault injection: tests write `e2eFault` to storage.local to make
+ * a given message type fail or respond late. Compiled out of normal builds.
+ */
+async function applyE2EFault(type: string): Promise<void> {
+  const { e2eFault } = await browser.storage.local.get("e2eFault");
+  const fault = e2eFault as
+    | { type?: unknown; mode?: unknown; ms?: unknown }
+    | undefined;
+  if (!fault || fault.type !== type) return;
+  if (fault.mode === "fail") throw new Error("e2e: injected failure");
+  if (fault.mode === "delay" && typeof fault.ms === "number") {
+    await new Promise((r) => setTimeout(r, fault.ms as number));
+  }
+}
+
+function withE2EFault<T>(type: string, run: () => Promise<T>): Promise<T> {
+  if (!__E2E__) return run();
+  return applyE2EFault(type).then(run);
+}
+
 async function updateIcon(tabId: number, enabled: boolean): Promise<void> {
   const path = enabled ? "icons/enabled.svg" : "icons/disabled.svg";
   const title = enabled ? "vimimin (enabled)" : "vimimin (disabled)";
@@ -172,13 +195,13 @@ browser.runtime.onMessage.addListener((message, sender) => {
     case "tab-last":
       return tabLast() as Promise<unknown>;
     case "tab-list":
-      return tabList();
+      return withE2EFault("tab-list", tabList);
     case "tab-switch":
       return tabSwitch(message.tabId) as Promise<unknown>;
     case "tab-open":
       return tabOpen(message.url) as Promise<unknown>;
     case "bookmark-list":
-      return bookmarkList();
+      return withE2EFault("bookmark-list", bookmarkList);
     case "bookmark-toggle": {
       const toggleUrl = sender.tab?.url;
       const toggleTitle = sender.tab?.title ?? "";
@@ -186,7 +209,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
       return bookmarkToggle(toggleUrl, toggleTitle) as Promise<unknown>;
     }
     case "history-list":
-      return historyList();
+      return withE2EFault("history-list", historyList);
   }
 });
 

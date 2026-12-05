@@ -11,13 +11,20 @@ export class HistoryFinderSession {
   private filtered: FinderEntry[] = [];
   private selectedIndex = 0;
   private onClose: (() => void) | null = null;
+  private closed = false;
 
   async start(onClose: () => void): Promise<void> {
     this.onClose = onClose;
 
-    const response: unknown = await browser.runtime.sendMessage({
-      type: "history-list",
-    });
+    let response: unknown;
+    try {
+      response = await browser.runtime.sendMessage({ type: "history-list" });
+    } catch {
+      this.destroy();
+      return;
+    }
+    // Cancelled (e.g. Shift+Escape) while the request was pending.
+    if (this.closed) return;
     if (
       typeof response === "object" &&
       response !== null &&
@@ -84,6 +91,8 @@ export class HistoryFinderSession {
   }
 
   destroy(): void {
+    if (this.closed) return;
+    this.closed = true;
     removeFinder();
     this.onClose?.();
   }

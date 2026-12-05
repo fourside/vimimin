@@ -40,7 +40,18 @@ export { expect };
 const BASE_URL = "http://localhost:8932";
 
 export async function setUserConfig(page: Page, config: object): Promise<void> {
-  await page.evaluate((c) => {
+  await setStorageItems(page, { userConfig: config });
+}
+
+/**
+ * Writes arbitrary keys to the extension's storage.local through the
+ * E2E-only content-script bridge.
+ */
+export async function setStorageItems(
+  page: Page,
+  items: Record<string, unknown>,
+): Promise<void> {
+  await page.evaluate((i) => {
     return new Promise<void>((resolve) => {
       window.addEventListener("message", function handler(event: MessageEvent) {
         if (event.data?.type === "vimimin-e2e-storage-done") {
@@ -48,9 +59,9 @@ export async function setUserConfig(page: Page, config: object): Promise<void> {
           resolve();
         }
       });
-      window.postMessage({ type: "vimimin-e2e-set-storage", config: c }, "*");
+      window.postMessage({ type: "vimimin-e2e-set-storage", items: i }, "*");
     });
-  }, config);
+  }, items);
 }
 
 export async function openFixture(page: Page, fixture: string): Promise<void> {

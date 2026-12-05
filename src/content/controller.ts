@@ -207,6 +207,16 @@ export function setupController(
       }
 
       if (mode === "search") {
+        // The search bar / finder input handles its own Escape. An Escape that
+        // reaches here comes from outside our UI, e.g. while a finder is still
+        // waiting for its list: cancel so we never get stuck in search mode.
+        if (e.key === "Escape" && !isInputElement(e.target)) {
+          suppress(e);
+          endSearchSession();
+          endTabFinderSession();
+          endBookmarkFinderSession();
+          endHistoryFinderSession();
+        }
         return;
       }
 

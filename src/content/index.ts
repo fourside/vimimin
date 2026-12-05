@@ -89,14 +89,15 @@ declare const __E2E__: boolean;
     window.addEventListener("message", (event) => {
       if (event.origin !== window.location.origin) return;
       if (event.data?.type === "vimimin-e2e-set-storage") {
-        browser.storage.local
-          .set({ userConfig: event.data.config })
-          .then(() => {
-            window.postMessage(
-              { type: "vimimin-e2e-storage-done" },
-              window.location.origin,
-            );
-          });
+        const items: Record<string, unknown> = event.data.items ?? {
+          userConfig: event.data.config,
+        };
+        browser.storage.local.set(items).then(() => {
+          window.postMessage(
+            { type: "vimimin-e2e-storage-done" },
+            window.location.origin,
+          );
+        });
       }
     });
   }
