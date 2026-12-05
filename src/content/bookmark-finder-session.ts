@@ -5,6 +5,7 @@ import {
   showFinder,
   updateFinderList,
 } from "../ui/finder-modal.js";
+import type { FinderEvents } from "./diag.js";
 
 export class BookmarkFinderSession {
   private allItems: FinderEntry[] = [];
@@ -13,18 +14,22 @@ export class BookmarkFinderSession {
   private onClose: (() => void) | null = null;
   private closed = false;
 
-  async start(onClose: () => void): Promise<void> {
+  async start(onClose: () => void, events?: FinderEvents): Promise<void> {
     this.onClose = onClose;
 
     let response: unknown;
     try {
       response = await browser.runtime.sendMessage({ type: "bookmark-list" });
-    } catch {
+    } catch (e) {
       this.destroy();
+      events?.onFetchFailed(e);
       return;
     }
     // Cancelled (e.g. Shift+Escape) while the request was pending.
-    if (this.closed) return;
+    if (this.closed) {
+      events?.onLateResponse();
+      return;
+    }
     if (
       typeof response === "object" &&
       response !== null &&
@@ -43,6 +48,7 @@ export class BookmarkFinderSession {
     });
 
     this.updateList();
+    events?.onShown();
   }
 
   private filter(query: string): void {

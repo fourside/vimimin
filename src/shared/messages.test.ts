@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isContentMessage } from "./messages.js";
+import { getCorrelationId, isContentMessage } from "./messages.js";
 
 describe("isContentMessage", () => {
   it("accepts valid simple message", () => {
@@ -82,5 +82,52 @@ describe("isContentMessage", () => {
     for (const type of types) {
       expect(isContentMessage({ type })).toBe(true);
     }
+  });
+});
+
+describe("diagnostic messages", () => {
+  it("accepts auto-incident requests only for known rules", () => {
+    expect(
+      isContentMessage({
+        type: "diag-auto-incident",
+        rule: "search-mode-without-session",
+      }),
+    ).toBe(true);
+    expect(
+      isContentMessage({ type: "diag-auto-incident", rule: "anything" }),
+    ).toBe(false);
+  });
+
+  it("validates diag-record triggers and minutes", () => {
+    expect(
+      isContentMessage({
+        type: "diag-record",
+        trigger: "retroactive",
+        minutes: 30,
+      }),
+    ).toBe(true);
+    expect(isContentMessage({ type: "diag-record", trigger: "manual" })).toBe(
+      true,
+    );
+    expect(isContentMessage({ type: "diag-record", trigger: "auto" })).toBe(
+      false,
+    );
+    expect(
+      isContentMessage({
+        type: "diag-record",
+        trigger: "retroactive",
+        minutes: 1e9,
+      }),
+    ).toBe(false);
+  });
+
+  it("extracts only well-formed correlation ids", () => {
+    expect(getCorrelationId({ type: "tab-next", corr: "ab12-3" })).toBe(
+      "ab12-3",
+    );
+    expect(getCorrelationId({ type: "tab-next", corr: "x".repeat(500) })).toBe(
+      undefined,
+    );
+    expect(getCorrelationId({ type: "tab-next" })).toBe(undefined);
   });
 });
