@@ -122,4 +122,62 @@ test.describe("search mode tests", () => {
     await page.keyboard.press("/");
     await expect(page.locator("#vimimin-search-bar")).toBeVisible();
   });
+
+  test("n and N move between matches of the last search after closing", async ({
+    page,
+  }) => {
+    const current = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll("mark")).findIndex((m) =>
+          m.classList.contains("vimimin-search-current"),
+        ),
+      );
+    await page.keyboard.press("/");
+    await page.locator("#vimimin-search-bar input").pressSequentially("fox");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("mark")).toHaveCount(0);
+
+    await page.keyboard.press("n");
+    await expect(page.locator("mark")).toHaveCount(3);
+    expect(await current()).toBe(0);
+    await page.keyboard.press("n");
+    expect(await current()).toBe(1);
+    await page.keyboard.press("N");
+    expect(await current()).toBe(0);
+    await page.keyboard.press("N");
+    expect(await current()).toBe(2);
+  });
+
+  test("Escape clears highlights left by n", async ({ page }) => {
+    await page.keyboard.press("/");
+    await page.locator("#vimimin-search-bar input").pressSequentially("fox");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("n");
+    await expect(page.locator("mark")).toHaveCount(3);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("mark")).toHaveCount(0);
+    await page.keyboard.press("j");
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+  });
+
+  test("n without a previous search does nothing", async ({ page }) => {
+    await page.keyboard.press("n");
+    await expect(page.locator("mark")).toHaveCount(0);
+  });
+
+  test("Enter that commits IME composition does not move to the next match", async ({
+    page,
+  }) => {
+    await page.keyboard.press("/");
+    await page.locator("#vimimin-search-bar input").pressSequentially("fox");
+    await page.locator("#vimimin-search-bar input").dispatchEvent("keydown", {
+      key: "Enter",
+      isComposing: true,
+    });
+    await expect(
+      page.locator("#vimimin-search-bar span:last-child"),
+    ).toHaveText("1/3");
+  });
 });

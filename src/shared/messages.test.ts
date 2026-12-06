@@ -67,7 +67,6 @@ describe("isContentMessage", () => {
   it("accepts all valid message types", () => {
     const types = [
       "get-enabled",
-      "toggle-enabled",
       "tab-next",
       "tab-prev",
       "tab-close",
@@ -93,5 +92,14 @@ describe("diag-record", () => {
     expect(isContentMessage({ type: "diag-record", minutes: "30" })).toBe(
       false,
     );
+  });
+});
+
+describe("set-enabled", () => {
+  it("requires a boolean", () => {
+    expect(isContentMessage({ type: "set-enabled", enabled: false })).toBe(
+      true,
+    );
+    expect(isContentMessage({ type: "set-enabled" })).toBe(false);
   });
 });

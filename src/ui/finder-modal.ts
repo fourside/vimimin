@@ -80,6 +80,7 @@ export function showFinder(
   });
 
   input.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
     switch (e.key) {
       case "Enter":
         e.preventDefault();

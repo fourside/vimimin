@@ -10,7 +10,14 @@
     "default_icon": "icons/enabled.svg",
     "default_title": "vimimin"
   },
-  "permissions": ["tabs", "storage", "sessions", "bookmarks", "history"],
+  "permissions": [
+    "tabs",
+    "storage",
+    "sessions",
+    "bookmarks",
+    "history",
+    "clipboardRead"
+  ],
   "background": {
     "scripts": ["background.js"],
     "type": "module"

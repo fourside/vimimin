@@ -32,6 +32,8 @@ export function setupController(
   let mode: Mode = "normal";
   let hintSession: HintSession | null = null;
   let searchSession: SearchSession | null = null;
+  let lastSearch: SearchSession | null = null;
+  let toggledByShortcut = false;
   let finderSession: FinderSession | null = null;
   const handler = new KeyHandler(keymap);
 
@@ -55,7 +57,10 @@ export function setupController(
     }
   }
 
-  function send(message: { type: string }): Promise<unknown> {
+  function send(message: {
+    type: string;
+    [key: string]: unknown;
+  }): Promise<unknown> {
     return browser.runtime.sendMessage(message).catch((e: unknown) => {
       diag.record("message.failed", {
         msgType: message.type,
@@ -84,9 +89,12 @@ export function setupController(
   }
 
   function startSearchSession(): void {
-    searchSession = new SearchSession();
+    lastSearch?.clearHighlights();
+    const session = new SearchSession();
+    searchSession = session;
+    lastSearch = session;
     transition("enter-search");
-    searchSession.start(() => {
+    session.start(() => {
       searchSession = null;
       transition("search-complete");
     });
@@ -127,7 +135,7 @@ export function setupController(
   }
 
   function endSearchSessions(): void {
-    searchSession?.destroy();
+    searchSession?.close();
     finderSession?.destroy();
   }
 
@@ -165,11 +173,11 @@ export function setupController(
         startSearchSession();
         diag.record("command", { action: actionName, effect: "shown" });
       } else if (actionName === "search-next" || actionName === "search-prev") {
-        if (actionName === "search-next") searchSession?.next();
-        else searchSession?.prev();
+        if (actionName === "search-next") lastSearch?.next();
+        else lastSearch?.prev();
         diag.record("command", {
           action: actionName,
-          effect: searchSession ? "unknown" : "none",
+          effect: lastSearch ? "unknown" : "none",
         });
       } else if (finderSource) {
         startFinderSession(actionName, finderSource);
@@ -236,7 +244,8 @@ export function setupController(
         if (mode === "hint") endHintSession();
         if (mode === "search") endSearchSessions();
         handler.reset();
-        send({ type: "toggle-enabled" }).catch(() => {});
+        toggledByShortcut = true;
+        send({ type: "set-enabled", enabled }).catch(() => {});
         return;
       }
 
@@ -295,6 +304,12 @@ export function setupController(
         return;
       }
 
+      if (e.key === "Escape" && lastSearch?.highlighted) {
+        suppress(e);
+        lastSearch.clearHighlights();
+        return;
+      }
+
       const key = toKeyNotation(e);
       if (key === null) return;
       const pendingBefore = handler.pendingLength;
@@ -346,6 +361,7 @@ export function setupController(
 
   return {
     setEnabled(value: boolean, source: "init" | "toolbar") {
+      if (source === "init" && toggledByShortcut) return;
       enabled = value;
       diag.record("enabled.changed", { enabled, source });
     },
