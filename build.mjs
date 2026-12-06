@@ -1,7 +1,24 @@
+import { execFileSync } from "node:child_process";
 import { cpSync } from "node:fs";
 import * as esbuild from "esbuild";
 
 const isE2E = process.env.VIMIMIN_E2E === "1";
+
+function buildId() {
+  try {
+    const hash = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
+    try {
+      execFileSync("git", ["diff", "--quiet", "HEAD"]);
+      return hash;
+    } catch {
+      return `${hash}-dirty`;
+    }
+  } catch {
+    return "unknown";
+  }
+}
 
 const common = {
   bundle: true,
@@ -10,6 +27,7 @@ const common = {
   format: "iife",
   define: {
     __E2E__: String(isE2E),
+    __BUILD_ID__: JSON.stringify(buildId()),
   },
 };
 

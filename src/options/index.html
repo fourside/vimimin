@@ -60,6 +60,16 @@
       .error {
         color: #d70022;
       }
+      h2 {
+        font-size: 1.15rem;
+        margin-top: 2.5rem;
+      }
+      .row {
+        margin: 0.75rem 0;
+      }
+      input[type="number"] {
+        width: 5rem;
+      }
     </style>
   </head>
   <body>
@@ -73,6 +83,29 @@
       <button type="button" id="save">Save</button>
       <span id="status"></span>
     </div>
+
+    <h2>Diagnostics</h2>
+    <p>
+      vimimin keeps a short local log of how it handled keys (no key
+      characters, text or URLs). When something does not work, press
+      <kbd>Alt+Shift+D</kbd> to save a record. Nothing leaves this browser
+      unless you export it.
+    </p>
+    <div class="row">
+      <label><input type="checkbox" id="diag-enabled" /> Record diagnostics</label>
+    </div>
+    <div class="row">
+      Create a record from the last
+      <input type="number" id="diag-minutes" value="30" min="1" />
+      minutes
+      <button type="button" id="diag-retro">Create record</button>
+    </div>
+    <div class="row">
+      <button type="button" id="diag-export-all">Export all (JSON)</button>
+      <button type="button" id="diag-delete-all">Delete all</button>
+      <span id="diag-status"></span>
+    </div>
+    <ul id="diag-list"></ul>
     <script src="options.js"></script>
   </body>
 </html>

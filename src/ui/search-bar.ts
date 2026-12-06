@@ -1,5 +1,7 @@
+import { onOutside } from "./outside.js";
+
 const CONTAINER_ID = "vimimin-search-bar";
-let cleanupClickOutside: (() => void) | null = null;
+let cleanupOutside: (() => void) | null = null;
 
 const CONTAINER_STYLE = [
   "position: fixed",
@@ -64,24 +66,12 @@ export function showSearchBar(callbacks: SearchBarCallbacks): void {
     } else if (e.key === "Enter") {
       e.preventDefault();
       callbacks.onNext();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      callbacks.onClose();
     }
   });
 
-  const onClickOutside = (e: MouseEvent) => {
-    if (!container.contains(e.target as Node)) {
-      callbacks.onClose();
-    }
-  };
-  document.addEventListener("click", onClickOutside);
-  cleanupClickOutside = () => {
-    document.removeEventListener("click", onClickOutside);
-  };
-
   document.documentElement.appendChild(container);
   input.focus();
+  cleanupOutside = onOutside(container, callbacks.onClose);
 }
 
 export function updateSearchCount(current: number, total: number): void {
@@ -95,6 +85,6 @@ export function updateSearchCount(current: number, total: number): void {
 
 export function removeSearchBar(): void {
   document.getElementById(CONTAINER_ID)?.remove();
-  cleanupClickOutside?.();
-  cleanupClickOutside = null;
+  cleanupOutside?.();
+  cleanupOutside = null;
 }

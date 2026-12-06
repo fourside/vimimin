@@ -20,6 +20,12 @@
       "id": "vimimin@example.com"
     }
   },
+  "commands": {
+    "record-incident": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "Record a vimimin diagnostic incident"
+    }
+  },
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true

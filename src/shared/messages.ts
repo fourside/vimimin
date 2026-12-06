@@ -1,4 +1,4 @@
-type ContentMessage =
+export type ContentMessage =
   | { type: "get-enabled" }
   | { type: "toggle-enabled" }
   | { type: "tab-next" }
@@ -12,9 +12,10 @@ type ContentMessage =
   | { type: "tab-open"; url: string }
   | { type: "bookmark-list" }
   | { type: "bookmark-toggle" }
-  | { type: "history-list" };
+  | { type: "history-list" }
+  | { type: "diag-record"; minutes?: number };
 
-const validTypes: ReadonlySet<ContentMessage["type"]> = new Set([
+export const CONTENT_MESSAGE_TYPES = [
   "get-enabled",
   "toggle-enabled",
   "tab-next",
@@ -29,13 +30,16 @@ const validTypes: ReadonlySet<ContentMessage["type"]> = new Set([
   "bookmark-list",
   "bookmark-toggle",
   "history-list",
-] as const);
+  "diag-record",
+] as const satisfies readonly ContentMessage["type"][];
+
+const validTypes: ReadonlySet<string> = new Set(CONTENT_MESSAGE_TYPES);
 
 export function isContentMessage(value: unknown): value is ContentMessage {
   if (typeof value !== "object" || value === null) return false;
   const obj = value as Record<string, unknown>;
   if (typeof obj.type !== "string") return false;
-  if (!(validTypes as ReadonlySet<string>).has(obj.type)) return false;
+  if (!validTypes.has(obj.type)) return false;
   if (obj.type === "tab-switch" && typeof obj.tabId !== "number") return false;
   if (
     obj.type === "tab-close" &&
@@ -44,24 +48,35 @@ export function isContentMessage(value: unknown): value is ContentMessage {
   )
     return false;
   if (obj.type === "tab-open" && typeof obj.url !== "string") return false;
+  if (
+    obj.type === "diag-record" &&
+    obj.minutes !== undefined &&
+    !(typeof obj.minutes === "number" && obj.minutes > 0)
+  ) {
+    return false;
+  }
   return true;
 }
 
 export type BackgroundResponse = {
   enabled: boolean;
+  tabId?: number;
 };
 
-type BackgroundMessage = { type: "set-enabled"; enabled: boolean };
+type BackgroundMessage =
+  | { type: "set-enabled"; enabled: boolean }
+  | { type: "diag-snapshot" };
 
 export function isBackgroundMessage(
   value: unknown,
 ): value is BackgroundMessage {
   if (typeof value !== "object" || value === null) return false;
   const obj = value as Record<string, unknown>;
+  if (obj.type === "diag-snapshot") return true;
   return obj.type === "set-enabled" && typeof obj.enabled === "boolean";
 }
 
-export type TabInfo = {
+type TabInfo = {
   id: number;
   title: string;
   url: string;
@@ -72,7 +87,7 @@ export type TabListResponse = {
   tabs: TabInfo[];
 };
 
-export type FinderEntry = {
+type FinderEntry = {
   title: string;
   url: string;
 };

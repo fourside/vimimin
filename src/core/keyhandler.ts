@@ -75,6 +75,10 @@ export class KeyHandler {
     return null;
   }
 
+  get pendingLength(): number {
+    return this.buffer.length;
+  }
+
   reset(): void {
     this.clearTimer();
     this.buffer = [];

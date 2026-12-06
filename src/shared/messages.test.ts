@@ -84,3 +84,14 @@ describe("isContentMessage", () => {
     }
   });
 });
+
+describe("diag-record", () => {
+  it("accepts an optional positive number of minutes", () => {
+    expect(isContentMessage({ type: "diag-record" })).toBe(true);
+    expect(isContentMessage({ type: "diag-record", minutes: 30 })).toBe(true);
+    expect(isContentMessage({ type: "diag-record", minutes: -1 })).toBe(false);
+    expect(isContentMessage({ type: "diag-record", minutes: "30" })).toBe(
+      false,
+    );
+  });
+});

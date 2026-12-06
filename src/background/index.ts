@@ -1,11 +1,33 @@
 import { isBlacklisted } from "../core/blacklist.js";
+import { classifyError } from "../core/diag/sanitize.js";
 import type {
   BackgroundResponse,
   BookmarkListResponse,
+  ContentMessage,
   HistoryListResponse,
   TabListResponse,
 } from "../shared/messages.js";
 import { isContentMessage } from "../shared/messages.js";
+import { bgDiag, recordIncident } from "./diag.js";
+
+declare const __E2E__: boolean;
+
+async function applyE2EFault(type: string): Promise<void> {
+  const { e2eFault } = await browser.storage.local.get("e2eFault");
+  const fault = e2eFault as
+    | { type?: unknown; mode?: unknown; ms?: unknown }
+    | undefined;
+  if (!fault || fault.type !== type) return;
+  if (fault.mode === "fail") throw new Error("e2e: injected failure");
+  if (fault.mode === "delay" && typeof fault.ms === "number") {
+    await new Promise((r) => setTimeout(r, fault.ms as number));
+  }
+}
+
+function withE2EFault<T>(type: string, run: () => Promise<T>): Promise<T> {
+  if (!__E2E__) return run();
+  return applyE2EFault(type).then(run);
+}
 
 async function updateIcon(tabId: number, enabled: boolean): Promise<void> {
   const path = enabled ? "icons/enabled.svg" : "icons/disabled.svg";
@@ -138,8 +160,49 @@ async function historyList(): Promise<HistoryListResponse> {
   };
 }
 
+bgDiag.record("background.started", { reason: "wake" });
+
+browser.runtime.onStartup.addListener(() => {
+  bgDiag.record("background.started", { reason: "startup" });
+});
+
+browser.runtime.onInstalled.addListener(({ reason }) => {
+  bgDiag.record("background.started", { reason });
+});
+
+browser.runtime.onSuspend.addListener(() => {
+  void bgDiag.flush();
+});
+
+self.addEventListener("error", (e) => {
+  bgDiag.record("background.error", {
+    source: "error",
+    ...classifyError((e as ErrorEvent).error),
+  });
+});
+
+self.addEventListener("unhandledrejection", (e) => {
+  bgDiag.record("background.error", {
+    source: "unhandledrejection",
+    ...classifyError((e as PromiseRejectionEvent).reason),
+  });
+});
+
+browser.commands.onCommand.addListener((command, tab) => {
+  if (command === "record-incident") {
+    void recordIncident("manual", tab?.id);
+  }
+});
+
 browser.runtime.onMessage.addListener((message, sender) => {
   if (!isContentMessage(message)) return;
+  return handleMessage(message, sender);
+});
+
+function handleMessage(
+  message: ContentMessage,
+  sender: browser.runtime.MessageSender,
+): Promise<unknown> | undefined {
   const tabId = sender.tab?.id;
   const url = sender.tab?.url ?? "";
 
@@ -148,7 +211,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
       if (tabId === undefined) return;
       return getEnabled(tabId, url).then(async (res) => {
         await updateIcon(tabId, res.enabled);
-        return res;
+        return { ...res, tabId };
       });
     case "toggle-enabled":
       if (tabId === undefined) return;
@@ -172,13 +235,13 @@ browser.runtime.onMessage.addListener((message, sender) => {
     case "tab-last":
       return tabLast() as Promise<unknown>;
     case "tab-list":
-      return tabList();
+      return withE2EFault("tab-list", tabList);
     case "tab-switch":
       return tabSwitch(message.tabId) as Promise<unknown>;
     case "tab-open":
       return tabOpen(message.url) as Promise<unknown>;
     case "bookmark-list":
-      return bookmarkList();
+      return withE2EFault("bookmark-list", bookmarkList);
     case "bookmark-toggle": {
       const toggleUrl = sender.tab?.url;
       const toggleTitle = sender.tab?.title ?? "";
@@ -186,9 +249,13 @@ browser.runtime.onMessage.addListener((message, sender) => {
       return bookmarkToggle(toggleUrl, toggleTitle) as Promise<unknown>;
     }
     case "history-list":
-      return historyList();
+      return withE2EFault("history-list", historyList);
+    case "diag-record":
+      return message.minutes === undefined
+        ? recordIncident("manual", tabId)
+        : recordIncident("retroactive", undefined, message.minutes);
   }
-});
+}
 
 browser.tabs.onRemoved.addListener((tabId) => {
   browser.storage.session.remove(storageKey(tabId));
@@ -199,10 +266,9 @@ browser.action.onClicked.addListener(async (tab) => {
   const url = tab.url ?? "";
   const res = await toggleEnabled(tab.id, url);
   await updateIcon(tab.id, res.enabled);
-  await browser.tabs.sendMessage(tab.id, {
-    type: "set-enabled",
-    enabled: res.enabled,
-  });
+  await browser.tabs
+    .sendMessage(tab.id, { type: "set-enabled", enabled: res.enabled })
+    .catch(() => {});
 });
 
 browser.tabs.onActivated.addListener(async ({ tabId }) => {

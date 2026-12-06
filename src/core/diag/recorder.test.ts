@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DiagRecorder, type StoredLog } from "./recorder.js";
+
+function setup(fail = false) {
+  const writes: StoredLog[] = [];
+  const recorder = new DiagRecorder({
+    ctx: "content",
+    key: "diag:c:abcd",
+    meta: { inst: "abcd" },
+    storage: {
+      async set(items) {
+        if (fail) throw new Error("QuotaExceededError");
+        writes.push(items["diag:c:abcd"] as StoredLog);
+      },
+    },
+  });
+  return { recorder, writes };
+}
+
+describe("DiagRecorder", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("debounces writes", async () => {
+    const { recorder, writes } = setup();
+    recorder.record("mode.changed", { from: "normal", to: "insert" });
+    await vi.advanceTimersByTimeAsync(1000);
+    recorder.record("mode.changed", { from: "insert", to: "normal" });
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(writes).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.events).toHaveLength(2);
+  });
+
+  it("writes at least every maxDelay while events keep coming", async () => {
+    const { recorder, writes } = setup();
+    for (let i = 0; i < 12; i++) {
+      recorder.record("binding.unmatched", { seqLen: i });
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(writes.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("assigns increasing sequence numbers and sanitizes fields", () => {
+    const { recorder } = setup();
+    recorder.record("input.ignored", { reason: "insert", key: "Q" });
+    recorder.record("binding.unmatched", { seqLen: 1 });
+    const { events } = recorder.snapshot();
+    expect(events.map((e) => e.seq)).toEqual([1, 2]);
+    expect(events[0]?.f).toEqual({ reason: "insert" });
+  });
+
+  it("never throws when storage fails", async () => {
+    const { recorder } = setup(true);
+    recorder.record("binding.unmatched", { seqLen: 1 });
+    await expect(recorder.flush()).resolves.toBeUndefined();
+  });
+
+  it("disabling discards events and stops recording", async () => {
+    const { recorder, writes } = setup();
+    recorder.record("binding.unmatched", { seqLen: 1 });
+    recorder.setEnabled(false);
+    recorder.record("binding.unmatched", { seqLen: 2 });
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(writes).toHaveLength(0);
+    expect(recorder.snapshot().events).toHaveLength(0);
+  });
+
+  it("stores meta with update time and dropped count", async () => {
+    const { recorder } = setup();
+    recorder.setMeta({ tabId: 7 });
+    expect(recorder.snapshot().meta).toMatchObject({
+      inst: "abcd",
+      tabId: 7,
+      dropped: 0,
+    });
+  });
+});
