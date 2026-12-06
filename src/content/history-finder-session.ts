@@ -25,7 +25,6 @@ export class HistoryFinderSession {
       events?.onFetchFailed(e);
       return;
     }
-    // Cancelled (e.g. Shift+Escape) while the request was pending.
     if (this.closed) {
       events?.onLateResponse();
       return;

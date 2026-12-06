@@ -1,7 +1,7 @@
 import { ActionRegistry } from "../core/action-registry.js";
 import { mergeKeymap, mergeSiteinfos, validateConfig } from "../core/config.js";
 import { parseSettings, SETTINGS_KEY } from "../core/diag/retention.js";
-import { classifyError, classifyUrl } from "../core/diag/sanitize.js";
+import { classifyError, classifyScheme } from "../core/diag/sanitize.js";
 import { defaultKeymap } from "../core/keymap.js";
 import { defaultSiteinfos } from "../core/siteinfo.js";
 import { formatMarkdownLink } from "../core/yank.js";
@@ -36,7 +36,6 @@ declare const __E2E__: boolean;
     configLoaded = true;
   } catch (e) {
     configError = e;
-    // The user's opt-out could not be read: do not record.
     diagEnabled = false;
     console.warn("vimimin: failed to load user config, using defaults", e);
   }
@@ -90,10 +89,8 @@ declare const __E2E__: boolean;
   const controller = setupController(keymap, registry, diag);
 
   diag.record("content.initialized", {
-    msSinceNavStart: performance.now(),
     configLoaded,
-    isTop: window === window.top,
-    scheme: classifyUrl(location.href).scheme,
+    scheme: classifyScheme(location.href),
   });
 
   browser.runtime.sendMessage({ type: "get-enabled" }).then(
@@ -104,11 +101,7 @@ declare const __E2E__: boolean;
         typeof (response as Record<string, unknown>).enabled === "boolean"
       ) {
         const res = response as BackgroundResponse;
-        diag.setMeta({
-          tabId: res.tabId ?? null,
-          frameId: res.frameId ?? null,
-          bgBootId: res.bootId ?? null,
-        });
+        diag.setMeta({ tabId: res.tabId ?? null });
         controller.setEnabled(res.enabled, "init");
       }
     },
@@ -133,8 +126,6 @@ declare const __E2E__: boolean;
     return undefined;
   });
 
-  // Persist promptly when the page goes away; storage writes are async, so
-  // this is best effort.
   const flush = () => void diag.flush();
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => {

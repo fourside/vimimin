@@ -22,7 +22,6 @@ test.describe("finder failure handling", () => {
       await setStorageItems(page, { e2eFault: { type, mode: "fail" } });
 
       await page.keyboard.press(key);
-      // Give the rejected request time to settle.
       await page.waitForTimeout(300);
       await expect(page.locator("#vimimin-tab-finder")).not.toBeAttached();
 
@@ -41,12 +40,10 @@ test.describe("finder failure handling", () => {
       });
 
       await page.keyboard.press(key);
-      // Cancel while the request is pending (toggles the extension off).
       await page.keyboard.press("Shift+Escape");
       await page.waitForTimeout(1500);
       await expect(page.locator("#vimimin-tab-finder")).not.toBeAttached();
 
-      // Re-enable and confirm normal-mode keys work again.
       await page.keyboard.press("Shift+Escape");
       await page.keyboard.press("j");
       await expect
@@ -82,7 +79,6 @@ test.describe("finder failure handling", () => {
     const finder = page.locator("#vimimin-tab-finder");
     await expect(finder).toBeVisible();
 
-    // Click on the page body, away from the finder.
     await page.mouse.click(10, 400);
     await expect(finder).not.toBeAttached();
 

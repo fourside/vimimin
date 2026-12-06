@@ -4,25 +4,17 @@ import * as esbuild from "esbuild";
 
 const isE2E = process.env.VIMIMIN_E2E === "1";
 
-/**
- * Git commit of this build, embedded in diagnostic exports so that logs can be
- * matched with the exact source (and its sourcemaps). "-dirty" marks builds
- * with uncommitted changes to tracked files.
- */
 function buildId() {
-  // Builds without .git (e.g. from a source archive) can pass it explicitly.
-  if (process.env.VIMIMIN_BUILD_ID) return process.env.VIMIMIN_BUILD_ID;
   try {
     const hash = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
       encoding: "utf8",
     }).trim();
-    let dirty = false;
     try {
       execFileSync("git", ["diff", "--quiet", "HEAD"]);
+      return hash;
     } catch {
-      dirty = true;
+      return `${hash}-dirty`;
     }
-    return dirty ? `${hash}-dirty` : hash;
   } catch {
     return "unknown";
   }

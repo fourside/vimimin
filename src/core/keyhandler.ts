@@ -75,13 +75,8 @@ export class KeyHandler {
     return null;
   }
 
-  /** Number of keys buffered while waiting for a longer sequence. */
   get pendingLength(): number {
     return this.buffer.length;
-  }
-
-  get timerPending(): boolean {
-    return this.timerId !== null;
   }
 
   reset(): void {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyError,
-  classifyUrl,
+  classifyScheme,
   randomId,
   sanitizeStack,
 } from "./sanitize.js";
-import { sanitizeFields, toActionId } from "./schema.js";
+import { sanitizeFields } from "./schema.js";
 
 describe("classifyError", () => {
   it("maps known messages to codes without keeping the message", () => {
@@ -69,66 +69,51 @@ describe("sanitizeStack", () => {
   });
 });
 
-describe("classifyUrl", () => {
+describe("classifyScheme", () => {
   it("keeps only the scheme", () => {
-    const c = classifyUrl("https://example.com/private/path?q=secret#frag");
-    expect(c).toEqual({ scheme: "https", restrictedDomain: false });
-  });
-
-  it("detects restricted domains", () => {
-    expect(
-      classifyUrl("https://addons.mozilla.org/en-US/").restrictedDomain,
-    ).toBe(true);
-  });
-
-  it("classifies browser pages", () => {
-    expect(classifyUrl("about:addons").scheme).toBe("about");
-    expect(classifyUrl("view-source:https://a.b").scheme).toBe("view-source");
-    expect(classifyUrl("chrome://x").scheme).toBe("other");
-    expect(classifyUrl(undefined).scheme).toBe("other");
-    expect(classifyUrl("not a url").scheme).toBe("other");
-  });
-});
-
-describe("sanitizeFields", () => {
-  it("drops unknown fields and rejects free-form strings", () => {
-    const f = sanitizeFields(
-      "binding.unmatched",
-      { seqLen: 2, mode: "normal", key: "x", sequence: "g x" },
-      sanitizeStack,
+    expect(classifyScheme("https://example.com/private?q=secret")).toBe(
+      "https",
     );
-    expect(f).toEqual({ seqLen: 2, mode: "normal" });
-  });
-
-  it("replaces invalid enum values with 'invalid'", () => {
-    const f = sanitizeFields(
-      "input.ignored",
-      { reason: "password typed: hunter2", mode: "insert" },
-      sanitizeStack,
-    );
-    expect(f.reason).toBe("invalid");
-  });
-
-  it("rejects wrong types", () => {
-    const f = sanitizeFields(
-      "command.completed",
-      { durMs: "12", rootScrollable: "yes", targetCount: Number.NaN },
-      sanitizeStack,
-    );
-    expect(f).toEqual({});
-  });
-});
-
-describe("toActionId", () => {
-  it("keeps built-in actions and hides custom ones", () => {
-    expect(toActionId("scroll-down")).toBe("scroll-down");
-    expect(toActionId("hint-copy-url")).toBe("hint-copy-url");
-    expect(toActionId("my-secret-macro")).toBe("custom");
+    expect(classifyScheme("chrome://x")).toBe("other");
+    expect(classifyScheme("not a url")).toBe("other");
+    expect(classifyScheme(undefined)).toBe("other");
   });
 });
 
 describe("randomId", () => {
   it("returns hex of the requested length", () => {
     expect(randomId(4)).toMatch(/^[0-9a-f]{8}$/);
+  });
+});
+
+describe("sanitizeFields", () => {
+  const stack = (s: string) => `clean:${s.length}`;
+
+  it("keeps only declared fields with valid values", () => {
+    expect(
+      sanitizeFields(
+        "input.ignored",
+        { reason: "insert", mode: "insert", key: "Q", url: "https://x" },
+        stack,
+      ),
+    ).toEqual({ reason: "insert", mode: "insert" });
+  });
+
+  it("replaces values outside the enum", () => {
+    expect(
+      sanitizeFields("command", { action: "my-secret-action" }, stack),
+    ).toEqual({ action: "other" });
+  });
+
+  it("rounds numbers and drops wrong types", () => {
+    expect(
+      sanitizeFields("binding.unmatched", { seqLen: 1.6, mode: 3 }, stack),
+    ).toEqual({ seqLen: 2, mode: "other" });
+  });
+
+  it("passes stacks through the sanitizer", () => {
+    expect(sanitizeFields("command.failed", { stack: "abc" }, stack)).toEqual({
+      stack: "clean:3",
+    });
   });
 });

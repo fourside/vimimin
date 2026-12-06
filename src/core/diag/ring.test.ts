@@ -1,102 +1,63 @@
 import { describe, expect, it } from "vitest";
 import { EventRing } from "./ring.js";
-import type { DiagEvent, DiagEventType, DiagFields } from "./schema.js";
+import type { DiagEvent, DiagEventType, FieldValue } from "./schema.js";
 
 let seq = 0;
-function ev(type: DiagEventType, f: DiagFields, t = seq): DiagEvent {
+function ev(
+  type: DiagEventType,
+  f: Record<string, FieldValue> = {},
+): DiagEvent {
   seq++;
-  return { v: 1, ctx: "content", seq, t, type, sev: "info", f };
+  return { ctx: "content", seq, t: seq * 10, type, f };
 }
 
 describe("EventRing", () => {
-  it("enforces the event count limit", () => {
-    const ring = new EventRing({ maxEvents: 3, maxBytes: 1e6, maxPinned: 4 });
-    for (let i = 0; i < 5; i++) {
-      ring.push(ev("mode.changed", { from: "normal", to: "insert" }));
-    }
-    expect(ring.getEvents()).toHaveLength(3);
+  it("keeps at most maxEvents, counting evictions", () => {
+    const ring = new EventRing({ maxEvents: 3, maxPinned: 4 });
+    for (let i = 0; i < 5; i++)
+      ring.push(ev("binding.unmatched", { seqLen: i }));
+    expect(ring.getEvents().map((e) => e.f.seqLen)).toEqual([2, 3, 4]);
     expect(ring.evicted).toBe(2);
   });
 
-  it("enforces the byte limit", () => {
-    const ring = new EventRing({ maxEvents: 100, maxBytes: 500, maxPinned: 4 });
-    for (let i = 0; i < 20; i++) {
-      ring.push(ev("mode.changed", { from: "normal", to: "insert" }));
-    }
-    expect(ring.byteSize).toBeLessThanOrEqual(500);
-    expect(ring.getEvents().length).toBeLessThan(20);
-  });
-
-  it("folds 100 identical no-effect commands into one event", () => {
+  it("folds identical consecutive events", () => {
     const ring = new EventRing();
-    for (let i = 0; i < 100; i++) {
-      ring.push(
-        ev("command.completed", { action: "scroll-down", effect: "none" }, i),
-      );
-    }
-    const events = ring.getEvents();
-    expect(events).toHaveLength(1);
-    expect(events[0]?.count).toBe(100);
-    expect(events[0]?.t).toBe(0);
-    expect(events[0]?.lastT).toBe(99);
-  });
-
-  it("starts a new event when the outcome changes", () => {
-    const ring = new EventRing();
-    ring.push(
-      ev("command.completed", { action: "scroll-down", effect: "none" }),
-    );
-    ring.push(
-      ev("command.completed", { action: "scroll-down", effect: "moved" }),
-    );
-    ring.push(
-      ev("command.completed", { action: "scroll-down", effect: "none" }),
-    );
-    expect(ring.getEvents()).toHaveLength(3);
-  });
-
-  it("does not fold types without an identity", () => {
-    const ring = new EventRing();
-    ring.push(ev("mode.changed", { from: "normal", to: "insert" }));
-    ring.push(ev("mode.changed", { from: "normal", to: "insert" }));
+    ring.push(ev("command", { action: "scroll-down", effect: "moved" }));
+    const second = ev("command", { action: "scroll-down", effect: "moved" });
+    ring.push(second);
+    ring.push(ev("command", { action: "scroll-down", effect: "none" }));
+    const [first] = ring.getEvents();
     expect(ring.getEvents()).toHaveLength(2);
+    expect(first?.count).toBe(2);
+    expect(first?.lastT).toBe(second.t);
   });
 
-  it("pins anomalies so they survive ring overflow", () => {
-    const ring = new EventRing({ maxEvents: 5, maxBytes: 1e6, maxPinned: 20 });
-    ring.push(
-      ev("state.invariant_violated", {
-        rule: "search-mode-without-session",
-        mode: "search",
-      }),
-    );
-    for (let i = 0; i < 50; i++) {
-      ring.push(ev("mode.changed", { from: "normal", to: "insert" }));
-    }
-    expect(
-      ring.getEvents().some((e) => e.type === "state.invariant_violated"),
-    ).toBe(false);
-    expect(ring.getPinned()[0]?.type).toBe("state.invariant_violated");
-  });
-
-  it("pins the start of a streak once the threshold is reached", () => {
+  it("pins failures and the start of a no-effect streak", () => {
     const ring = new EventRing();
-    for (let i = 0; i < 10; i++) {
-      ring.push(ev("input.ignored", { reason: "search", mode: "search" }, i));
+    ring.push(ev("finder.late_response", { finder: "tab" }));
+    for (let i = 0; i < 5; i++) {
+      ring.push(ev("input.ignored", { reason: "search", mode: "search" }));
     }
-    const pinned = ring.getPinned();
-    expect(pinned).toHaveLength(1);
-    expect(pinned[0]?.t).toBe(0);
-    expect(pinned[0]?.count).toBe(3);
+    for (let i = 0; i < 5; i++) {
+      ring.push(ev("command", { action: "scroll-down", effect: "moved" }));
+    }
+    expect(ring.getPinned().map((e) => [e.type, e.count])).toEqual([
+      ["finder.late_response", undefined],
+      ["input.ignored", 3],
+    ]);
   });
 
-  it("keeps the first and latest halves of the pinned area", () => {
-    const ring = new EventRing({ maxEvents: 100, maxBytes: 1e6, maxPinned: 4 });
+  it("keeps the first and the latest pinned events", () => {
+    const ring = new EventRing({ maxEvents: 300, maxPinned: 4 });
     for (let i = 0; i < 10; i++) {
-      ring.push(ev("message.timeout", { msgType: "tab-list", ms: i }, i));
-      // Break folding between timeouts.
-      ring.push(ev("mode.changed", { from: "normal", to: "insert" }));
+      ring.push(ev("command.failed", { action: "reload", errCode: `${i}` }));
+      ring.push(ev("binding.unmatched", { seqLen: 1 }));
     }
-    expect(ring.getPinned().map((e) => e.f.ms)).toEqual([0, 1, 8, 9]);
+    expect(ring.getPinned().map((e) => e.f.errCode)).toEqual([
+      "0",
+      "1",
+      "8",
+      "9",
+    ]);
   });
 });

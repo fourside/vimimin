@@ -7,7 +7,6 @@ declare namespace browser {
         title?: string;
         incognito?: boolean;
       };
-      frameId?: number;
     };
     function sendMessage(message: unknown): Promise<unknown>;
     function getManifest(): { version: string };

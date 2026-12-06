@@ -108,9 +108,6 @@ export function showFinder(
     }
   });
 
-  // Close when focus moves elsewhere in the page (click outside, page script
-  // stealing focus). Ignore the window itself losing focus (tab/app switch):
-  // focus returns to the input when the window is reactivated.
   input.addEventListener("blur", () => {
     setTimeout(() => {
       if (!input.isConnected) return;

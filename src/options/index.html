@@ -66,43 +66,9 @@
       }
       .row {
         margin: 0.75rem 0;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-      }
-      button.secondary {
-        background: #e0e0e6;
-        color: #1a1a1a;
-      }
-      button.secondary:hover {
-        background: #cfcfd8;
-      }
-      button.small {
-        padding: 0.25rem 0.75rem;
-        font-size: 0.8rem;
       }
       input[type="number"] {
         width: 5rem;
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.85rem;
-      }
-      th,
-      td {
-        text-align: left;
-        padding: 0.35rem 0.4rem;
-        border-bottom: 1px solid #ddd;
-        vertical-align: middle;
-      }
-      td input[type="text"] {
-        width: 100%;
-        box-sizing: border-box;
-      }
-      #diag-empty {
-        color: #777;
       }
     </style>
   </head>
@@ -121,49 +87,25 @@
     <h2>Diagnostics</h2>
     <p>
       vimimin keeps a short local log of how it handled keys (no key
-      characters, text, URLs or page content). When something does not work,
-      press <kbd id="diag-shortcut">Alt+Shift+D</kbd> to save a record (change
-      the key in about:addons &rarr; Manage Extension Shortcuts). Data never
-      leaves this browser unless you export it. See docs/diagnostics.md.
+      characters, text or URLs). When something does not work, press
+      <kbd>Alt+Shift+D</kbd> to save a record. Nothing leaves this browser
+      unless you export it.
     </p>
     <div class="row">
-      <label
-        ><input type="checkbox" id="diag-enabled" /> Record diagnostics</label
-      >
+      <label><input type="checkbox" id="diag-enabled" /> Record diagnostics</label>
     </div>
     <div class="row">
-      <span>Forgot to record? Create a record from the last</span>
-      <input type="number" id="diag-minutes" value="30" min="1" max="1440" />
-      <span>minutes</span>
-      <button type="button" id="diag-retro" class="secondary small">
-        Create record
-      </button>
+      Create a record from the last
+      <input type="number" id="diag-minutes" value="30" min="1" />
+      minutes
+      <button type="button" id="diag-retro">Create record</button>
     </div>
     <div class="row">
-      <button type="button" id="diag-export-all" class="small">
-        Export all (JSON)
-      </button>
-      <button type="button" id="diag-delete-all" class="secondary small">
-        Delete all records
-      </button>
-      <button type="button" id="diag-clear-logs" class="secondary small">
-        Clear logs
-      </button>
+      <button type="button" id="diag-export-all">Export all (JSON)</button>
+      <button type="button" id="diag-delete-all">Delete all</button>
       <span id="diag-status"></span>
     </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Recorded</th>
-          <th>Trigger</th>
-          <th>Page state</th>
-          <th>Note</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody id="diag-list"></tbody>
-    </table>
-    <p id="diag-empty">No records.</p>
+    <ul id="diag-list"></ul>
     <script src="options.js"></script>
   </body>
 </html>

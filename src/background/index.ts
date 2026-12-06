@@ -7,15 +7,11 @@ import type {
   HistoryListResponse,
   TabListResponse,
 } from "../shared/messages.js";
-import { getCorrelationId, isContentMessage } from "../shared/messages.js";
-import { bgDiag, bootId, recordIncident } from "./diag.js";
+import { isContentMessage } from "../shared/messages.js";
+import { bgDiag, recordIncident } from "./diag.js";
 
 declare const __E2E__: boolean;
 
-/**
- * E2E-only fault injection: tests write `e2eFault` to storage.local to make
- * a given message type fail or respond late. Compiled out of normal builds.
- */
 async function applyE2EFault(type: string): Promise<void> {
   const { e2eFault } = await browser.storage.local.get("e2eFault");
   const fault = e2eFault as
@@ -171,13 +167,10 @@ browser.runtime.onStartup.addListener(() => {
 });
 
 browser.runtime.onInstalled.addListener(({ reason }) => {
-  bgDiag.record("background.started", {
-    reason: reason === "install" || reason === "update" ? reason : "other",
-  });
+  bgDiag.record("background.started", { reason });
 });
 
 browser.runtime.onSuspend.addListener(() => {
-  bgDiag.record("background.suspend");
   void bgDiag.flush();
 });
 
@@ -197,45 +190,13 @@ self.addEventListener("unhandledrejection", (e) => {
 
 browser.commands.onCommand.addListener((command, tab) => {
   if (command === "record-incident") {
-    void recordIncident({ trigger: "manual", tabId: tab?.id });
+    void recordIncident("manual", tab?.id);
   }
 });
 
 browser.runtime.onMessage.addListener((message, sender) => {
   if (!isContentMessage(message)) return;
-  const result = handleMessage(message, sender);
-  // Never record activity of private windows.
-  if (result === undefined || sender.tab?.incognito) return result;
-  const corr = getCorrelationId(message);
-  const opts = corr ? { corr } : {};
-  const startedAt = performance.now();
-  return result.then(
-    (value) => {
-      bgDiag.record(
-        "message.handled",
-        {
-          msgType: message.type,
-          durMs: performance.now() - startedAt,
-          ok: true,
-        },
-        opts,
-      );
-      return value;
-    },
-    (e: unknown) => {
-      bgDiag.record(
-        "message.handled",
-        {
-          msgType: message.type,
-          durMs: performance.now() - startedAt,
-          ok: false,
-          ...classifyError(e),
-        },
-        opts,
-      );
-      throw e;
-    },
-  );
+  return handleMessage(message, sender);
 });
 
 function handleMessage(
@@ -250,7 +211,7 @@ function handleMessage(
       if (tabId === undefined) return;
       return getEnabled(tabId, url).then(async (res) => {
         await updateIcon(tabId, res.enabled);
-        return { ...res, tabId, frameId: sender.frameId, bootId };
+        return { ...res, tabId };
       });
     case "toggle-enabled":
       if (tabId === undefined) return;
@@ -289,20 +250,12 @@ function handleMessage(
     }
     case "history-list":
       return withE2EFault("history-list", historyList);
-    case "diag-auto-incident":
-      if (tabId === undefined) return;
-      return recordIncident({ trigger: "auto", rule: message.rule, tabId });
     case "diag-record":
       if (message.trigger === "retroactive") {
-        return recordIncident({
-          trigger: "retroactive",
-          windowMin: message.minutes,
-        });
+        return recordIncident("retroactive", undefined, message.minutes);
       }
-      // Manual recording is triggered by the commands shortcut; the message
-      // form exists only so that E2E tests can trigger it.
       if (!__E2E__ || tabId === undefined) return;
-      return recordIncident({ trigger: "manual", tabId });
+      return recordIncident("manual", tabId);
   }
 }
 
@@ -318,7 +271,6 @@ browser.action.onClicked.addListener(async (tab) => {
   await browser.tabs
     .sendMessage(tab.id, { type: "set-enabled", enabled: res.enabled })
     .catch((e: unknown) => {
-      // Expected on pages where content scripts cannot run.
       if (tab.incognito) return;
       bgDiag.record("message.failed", {
         msgType: "set-enabled",

@@ -43,10 +43,6 @@ export async function setUserConfig(page: Page, config: object): Promise<void> {
   await setStorageItems(page, { userConfig: config });
 }
 
-/**
- * Writes arbitrary keys to the extension's storage.local through the
- * E2E-only content-script bridge.
- */
 export async function setStorageItems(
   page: Page,
   items: Record<string, unknown>,
@@ -69,11 +65,9 @@ export async function openFixture(page: Page, fixture: string): Promise<void> {
   await page.waitForSelector("html[data-vimimin-loaded]", { timeout: 5000 });
 }
 
-/** All diagnostic keys in storage.local, after flushing this page's log. */
 export async function getDiagnostics(
   page: Page,
 ): Promise<{ data: Record<string, unknown>; inst: string }> {
-  // `inst` is the storage key of this page's log.
   return page.evaluate(() => {
     return new Promise((resolve) => {
       window.addEventListener("message", function handler(event: MessageEvent) {
@@ -87,7 +81,6 @@ export async function getDiagnostics(
   });
 }
 
-/** Ask the background to record an incident ("manual" or "retroactive"). */
 export async function recordIncident(
   page: Page,
   trigger: "manual" | "retroactive",
