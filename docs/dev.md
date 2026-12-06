@@ -28,6 +28,7 @@ Three entry points bundled by esbuild (IIFE, target firefox115):
 - **`src/shared/`** — Message types (`ContentMessage`, `BackgroundResponse`) for typed content↔background communication via `browser.runtime.sendMessage`.
 - **`src/ui/`** — DOM-creating UI components (hint overlay, search bar, tab finder modal). Z-index is max safe integer.
 - **`src/options/`** — Extension options page (blacklist configuration UI).
+- **`src/core/diag/`** — Diagnostic event schema, bounded log, sanitization and retention (pure). Wired in by `src/content/diag.ts`, `src/background/diag.ts` and the options page. See [diagnostics.md](diagnostics.md).
 - **`src/types/webextension.d.ts`** — Hand-written minimal type declarations for the `browser.*` APIs used.
 
 ### Key patterns

@@ -21,6 +21,10 @@ export class HintSession {
     this.labelMap = showHints(targets, this.labels);
   }
 
+  get targetCount(): number {
+    return this.labels.length;
+  }
+
   feedKey(key: string): "continue" | "complete" | "cancel" {
     if (key.length !== 1) {
       return "continue";

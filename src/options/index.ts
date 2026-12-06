@@ -1,4 +1,5 @@
 import { validateConfig } from "../core/config.js";
+import { setupDiagnostics } from "./diagnostics.js";
 
 const textarea = document.getElementById("config") as HTMLTextAreaElement;
 const saveButton = document.getElementById("save") as HTMLButtonElement;
@@ -35,3 +36,4 @@ saveButton.addEventListener("click", async () => {
 });
 
 load();
+setupDiagnostics();

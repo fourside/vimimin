@@ -78,6 +78,12 @@ Vimperator-like keyboard navigation for Firefox. Manifest V3 WebExtension.
 | `Shift+Escape` | Toggle extension on/off |
 | `Escape` | Return to normal mode |
 
+## Diagnostics
+
+When keys stop working, press `Alt+Shift+D` to save a local diagnostic record
+(no key characters, text or URLs are recorded). Export records from the options
+page and see [docs/diagnostics.md](docs/diagnostics.md) for how to analyze them.
+
 ## Development
 
 ```bash
