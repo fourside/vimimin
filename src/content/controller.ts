@@ -1,11 +1,13 @@
 import type { ActionRegistry } from "../core/action-registry.js";
 import type { Diag } from "../core/diag/recorder.js";
 import { classifyError } from "../core/diag/sanitize.js";
+import { toKeyNotation } from "../core/key-notation.js";
 import { KeyHandler } from "../core/keyhandler.js";
 import type { Keymap } from "../core/keymap.js";
 import { nextMode } from "../core/mode.js";
 import type { Mode, ModeEvent } from "../shared/types.js";
 import { describeFocus, isRootScrollable, isUiPresent } from "./diag.js";
+import { deepActiveElement, isEditable } from "./editable.js";
 import {
   FINDER_SOURCES,
   FinderSession,
@@ -13,21 +15,6 @@ import {
 } from "./finder-session.js";
 import { HintSession, parseHintActionType } from "./hint-session.js";
 import { SearchSession } from "./search-session.js";
-
-function isInputElement(el: EventTarget | null): boolean {
-  if (!(el instanceof HTMLElement)) return false;
-  const tag = el.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  if (el.isContentEditable) return true;
-  return false;
-}
-
-function toKeyNotation(e: KeyboardEvent): string {
-  if (e.ctrlKey && e.key.length === 1) {
-    return `<C-${e.key}>`;
-  }
-  return e.key;
-}
 
 type Controller = {
   setEnabled(value: boolean, source: "init" | "toolbar"): void;
@@ -260,15 +247,18 @@ export function setupController(
 
       checkFocus();
 
-      if (isInputElement(e.target)) {
+      const focused = deepActiveElement();
+      if (isEditable(focused)) {
         transition("focus-input");
+      } else if (mode === "insert") {
+        transition("blur-input");
       }
 
       if (mode === "insert") {
         if (e.key === "Escape") {
           transition("escape");
-          if (e.target instanceof HTMLElement) {
-            e.target.blur();
+          if (focused instanceof HTMLElement) {
+            focused.blur();
           }
         } else {
           diag.record("input.ignored", { reason: "insert", mode });
@@ -305,8 +295,9 @@ export function setupController(
         return;
       }
 
-      const pendingBefore = handler.pendingLength;
       const key = toKeyNotation(e);
+      if (key === null) return;
+      const pendingBefore = handler.pendingLength;
       const actionName = handler.feed(key, mode);
       if (actionName) {
         suppress(e);
@@ -320,7 +311,7 @@ export function setupController(
 
   document.addEventListener("focusin", (e) => {
     if (e.isTrusted) checkFocus();
-    if (isInputElement(e.target)) {
+    if (isEditable(deepActiveElement())) {
       if (mode === "hint") {
         endHintSession();
       }
@@ -329,10 +320,8 @@ export function setupController(
     }
   });
 
-  document.addEventListener("focusout", (e) => {
-    if (isInputElement(e.target)) {
-      transition("blur-input");
-    }
+  document.addEventListener("focusout", () => {
+    if (mode === "insert") transition("blur-input");
   });
 
   window.addEventListener("blur", (e) => {
