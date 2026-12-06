@@ -45,7 +45,7 @@ Vimperator-like keyboard navigation for Firefox. Manifest V3 WebExtension.
 | Key | Action |
 |-----|--------|
 | `/` | Start search |
-| `n` / `N` | Next / previous match |
+| `n` / `N` | Next / previous match of the last search (`Escape` clears highlights) |
 
 ### Tabs
 

@@ -133,4 +133,16 @@ test.describe("tab-finder tests", () => {
     await page2.keyboard.press("Escape");
     await page2.close();
   });
+
+  test("Enter that commits IME composition does not select a tab", async ({
+    page,
+  }) => {
+    await openFixture(page, "scroll-test.html");
+    await page.keyboard.press("t");
+    const input = page.locator("#vimimin-tab-finder input");
+    await expect(input).toBeFocused();
+    await input.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await page.waitForTimeout(100);
+    await expect(page.locator("#vimimin-tab-finder")).toBeAttached();
+  });
 });

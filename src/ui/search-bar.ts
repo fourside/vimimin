@@ -60,6 +60,7 @@ export function showSearchBar(callbacks: SearchBarCallbacks): void {
   });
 
   input.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
     if (e.key === "Enter" && e.shiftKey) {
       e.preventDefault();
       callbacks.onPrev();

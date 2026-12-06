@@ -209,16 +209,17 @@ function handleMessage(
   switch (message.type) {
     case "get-enabled":
       if (tabId === undefined) return;
-      return getEnabled(tabId, url).then(async (res) => {
-        await updateIcon(tabId, res.enabled);
-        return { ...res, tabId };
-      });
-    case "toggle-enabled":
+      return withE2EFault("get-enabled", () => getEnabled(tabId, url)).then(
+        async (res) => {
+          await updateIcon(tabId, res.enabled);
+          return { ...res, tabId };
+        },
+      );
+    case "set-enabled":
       if (tabId === undefined) return;
-      return toggleEnabled(tabId, url).then(async (res) => {
-        await updateIcon(tabId, res.enabled);
-        return res;
-      });
+      return browser.storage.session
+        .set({ [storageKey(tabId)]: message.enabled })
+        .then(() => updateIcon(tabId, message.enabled));
     case "tab-next":
       return tabNext() as Promise<unknown>;
     case "tab-prev":

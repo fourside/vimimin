@@ -1,6 +1,6 @@
 export type ContentMessage =
   | { type: "get-enabled" }
-  | { type: "toggle-enabled" }
+  | { type: "set-enabled"; enabled: boolean }
   | { type: "tab-next" }
   | { type: "tab-prev" }
   | { type: "tab-close"; tabId?: number }
@@ -17,7 +17,7 @@ export type ContentMessage =
 
 export const CONTENT_MESSAGE_TYPES = [
   "get-enabled",
-  "toggle-enabled",
+  "set-enabled",
   "tab-next",
   "tab-prev",
   "tab-close",
@@ -48,6 +48,9 @@ export function isContentMessage(value: unknown): value is ContentMessage {
   )
     return false;
   if (obj.type === "tab-open" && typeof obj.url !== "string") return false;
+  if (obj.type === "set-enabled" && typeof obj.enabled !== "boolean") {
+    return false;
+  }
   if (
     obj.type === "diag-record" &&
     obj.minutes !== undefined &&
