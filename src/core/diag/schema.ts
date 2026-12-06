@@ -93,7 +93,16 @@ const EVENT_SPECS = {
   },
   "focus.changed": { kind: FOCUS_KINDS, editable: "bool" },
   "input.ignored": {
-    reason: ["composing", "disabled", "insert", "search"],
+    reason: [
+      "composing",
+      "disabled",
+      "insert",
+      "search-no-session",
+      "search-loading",
+      "search-no-ui",
+      "search-unfocused",
+      "hint-no-session",
+    ],
     mode: MODES,
   },
   "input.untrusted": { mode: MODES },
@@ -120,16 +129,8 @@ const EVENT_SPECS = {
   "command.failed": { action: ACTION, ...ERR },
   "finder.fetch_failed": { finder: FINDER, ...ERR },
   "finder.late_response": { finder: FINDER },
-  "state.invariant_violated": {
-    rule: [
-      "search-mode-without-session",
-      "search-session-without-ui",
-      "hint-mode-without-session",
-    ],
-    mode: MODES,
-  },
   "message.failed": {
-    msgType: [...CONTENT_MESSAGE_TYPES, "set-enabled"],
+    msgType: CONTENT_MESSAGE_TYPES,
     ...ERR,
   },
   "background.started": {
@@ -141,7 +142,6 @@ const EVENT_SPECS = {
 export type DiagEventType = keyof typeof EVENT_SPECS;
 
 const PINNED_TYPES: ReadonlySet<DiagEventType> = new Set([
-  "state.invariant_violated",
   "command.failed",
   "message.failed",
   "finder.fetch_failed",

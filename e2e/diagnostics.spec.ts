@@ -4,6 +4,7 @@ import {
   getDiagnostics,
   openFixture,
   recordIncident,
+  setStorageItems,
   test,
 } from "./helpers/extension.js";
 
@@ -133,9 +134,7 @@ test.describe("diagnostics", () => {
     await page2.close();
   });
 
-  test("records a stuck state and keeps it pinned after recovery", async ({
-    page,
-  }) => {
+  test("records why keys are ignored in a stuck state", async ({ page }) => {
     await openFixture(page, "scroll-test.html");
     await page.keyboard.press("t");
     const finder = page.locator("#vimimin-tab-finder");
@@ -143,7 +142,6 @@ test.describe("diagnostics", () => {
     await page.evaluate(() =>
       document.getElementById("vimimin-tab-finder")?.remove(),
     );
-    await page.waitForTimeout(3200);
     for (let i = 0; i < 5; i++) await page.keyboard.press("j");
 
     await page.keyboard.press("Escape");
@@ -152,15 +150,24 @@ test.describe("diagnostics", () => {
       .poll(() => page.evaluate(() => window.scrollY))
       .toBeGreaterThan(0);
     const log = await ownLog(page);
-    const violations = log.events.filter(
-      (e) => e.type === "state.invariant_violated",
-    );
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.f.rule).toBe("search-session-without-ui");
-    expect(log.pinned.map((e) => e.type)).toEqual([
-      "state.invariant_violated",
-      "input.ignored",
-    ]);
+    const stuck = log.events.find((e) => e.type === "input.ignored");
+    expect(stuck).toMatchObject({
+      f: { reason: "search-no-ui", mode: "search" },
+      count: 5,
+    });
+    expect(log.pinned).toContainEqual(stuck);
+  });
+
+  test("typing into the finder is not recorded as ignored input", async ({
+    page,
+  }) => {
+    await openFixture(page, "scroll-test.html");
+    await page.keyboard.press("t");
+    await expect(page.locator("#vimimin-tab-finder input")).toBeFocused();
+    await page.keyboard.type("abc");
+    await page.keyboard.press("Escape");
+    const log = await ownLog(page);
+    expect(log.events.some((e) => e.type === "input.ignored")).toBe(false);
   });
 
   test("retroactive record needs no snapshot", async ({ page }) => {
@@ -172,5 +179,18 @@ test.describe("diagnostics", () => {
     const [inc] = await incidents(page, "retroactive");
     expect(inc?.snapshot.status).toBe("unsupported");
     expect(inc?.logs.content.length).toBeGreaterThan(0);
+  });
+
+  test("records an invalid user config", async ({ page }) => {
+    await openFixture(page, "scroll-test.html");
+    await setStorageItems(page, { userConfig: { keymap: [] } });
+    await openFixture(page, "scroll-test.html");
+    const log = await ownLog(page);
+    await setStorageItems(page, { userConfig: {} });
+    expect(
+      log.events.find((e) => e.type === "content.init_failed")?.f,
+    ).toMatchObject({
+      stage: "config",
+    });
   });
 });

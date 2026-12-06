@@ -29,12 +29,6 @@ export function createContentRecorder(enabled: boolean): DiagRecorder {
   return recorder;
 }
 
-export type FinderEvents = {
-  onShown(): void;
-  onFetchFailed(e: unknown): void;
-  onLateResponse(): void;
-};
-
 export function describeFocus(): {
   kind: (typeof FOCUS_KINDS)[number];
   editable: boolean;

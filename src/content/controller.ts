@@ -5,17 +5,14 @@ import { KeyHandler } from "../core/keyhandler.js";
 import type { Keymap } from "../core/keymap.js";
 import { nextMode } from "../core/mode.js";
 import type { Mode, ModeEvent } from "../shared/types.js";
-import { BookmarkFinderSession } from "./bookmark-finder-session.js";
+import { describeFocus, isRootScrollable, isUiPresent } from "./diag.js";
 import {
-  describeFocus,
-  type FinderEvents,
-  isRootScrollable,
-  isUiPresent,
-} from "./diag.js";
+  FINDER_SOURCES,
+  FinderSession,
+  type FinderSource,
+} from "./finder-session.js";
 import { HintSession, parseHintActionType } from "./hint-session.js";
-import { HistoryFinderSession } from "./history-finder-session.js";
 import { SearchSession } from "./search-session.js";
-import { TabFinderSession } from "./tab-finder-session.js";
 
 function isInputElement(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
@@ -37,18 +34,6 @@ type Controller = {
   getSnapshot(): Record<string, unknown>;
 };
 
-type FinderSession =
-  | TabFinderSession
-  | BookmarkFinderSession
-  | HistoryFinderSession;
-
-const FINDERS = {
-  "tab-finder": [TabFinderSession, "tab"],
-  "bookmark-finder": [BookmarkFinderSession, "bookmark"],
-  "history-finder": [HistoryFinderSession, "history"],
-} as const;
-
-const SEARCH_UI_GRACE_MS = 3000;
 const SCROLL_EFFECT_DELAY_MS = 100;
 
 export function setupController(
@@ -64,24 +49,15 @@ export function setupController(
   const handler = new KeyHandler(keymap);
 
   let lastKeydownAt: number | null = null;
-  let searchStartedAt = 0;
   let lastFocusKind = "";
   let lastHref = location.href;
-  const violations = new Set<string>();
 
   function transition(event: ModeEvent): void {
     const from = mode;
     mode = nextMode(mode, event);
     if (from !== mode) {
       diag.record("mode.changed", { from, to: mode, event });
-      violations.clear();
     }
-  }
-
-  function violated(rule: string): void {
-    if (violations.has(rule)) return;
-    violations.add(rule);
-    diag.record("state.invariant_violated", { rule, mode });
   }
 
   function checkFocus(): void {
@@ -122,7 +98,6 @@ export function setupController(
 
   function startSearchSession(): void {
     searchSession = new SearchSession();
-    searchStartedAt = performance.now();
     transition("enter-search");
     searchSession.start(() => {
       searchSession = null;
@@ -130,23 +105,38 @@ export function setupController(
     });
   }
 
-  function startFinderSession(actionName: keyof typeof FINDERS): void {
-    const [Session, finder] = FINDERS[actionName];
-    const events: FinderEvents = {
-      onShown: () =>
-        diag.record("command", { action: actionName, effect: "shown" }),
-      onFetchFailed: (e) =>
-        diag.record("finder.fetch_failed", { finder, ...classifyError(e) }),
-      onLateResponse: () => diag.record("finder.late_response", { finder }),
-    };
-    const session = new Session();
+  function startFinderSession(actionName: string, source: FinderSource): void {
+    const finder = source.name;
+    const session = new FinderSession(
+      source,
+      () => {
+        finderSession = null;
+        transition("search-complete");
+      },
+      {
+        onShown: () =>
+          diag.record("command", { action: actionName, effect: "shown" }),
+        onFetchFailed: (e) =>
+          diag.record("finder.fetch_failed", { finder, ...classifyError(e) }),
+        onLateResponse: () => diag.record("finder.late_response", { finder }),
+      },
+    );
     finderSession = session;
-    searchStartedAt = performance.now();
     transition("enter-search");
-    session.start(() => {
-      finderSession = null;
-      transition("search-complete");
-    }, events);
+    void session.start();
+  }
+
+  function searchStuckReason(): string | null {
+    if (!searchSession && !finderSession) return "search-no-session";
+    if (finderSession && !finderSession.shown) return "search-loading";
+    if (
+      !isUiPresent("vimimin-search-bar") &&
+      !isUiPresent("vimimin-tab-finder")
+    ) {
+      return "search-no-ui";
+    }
+    if (describeFocus().kind !== "vimimin-ui") return "search-unfocused";
+    return null;
   }
 
   function endSearchSessions(): void {
@@ -178,6 +168,9 @@ export function setupController(
   }
 
   function handleAction(actionName: string): void {
+    const finderSource = Object.hasOwn(FINDER_SOURCES, actionName)
+      ? FINDER_SOURCES[actionName]
+      : undefined;
     try {
       if (parseHintActionType(actionName)) {
         startHintSession(actionName);
@@ -191,8 +184,8 @@ export function setupController(
           action: actionName,
           effect: searchSession ? "unknown" : "none",
         });
-      } else if (actionName in FINDERS) {
-        startFinderSession(actionName as keyof typeof FINDERS);
+      } else if (finderSource) {
+        startFinderSession(actionName, finderSource);
       } else if (
         actionName === "bookmark-toggle" ||
         actionName.startsWith("tab-")
@@ -296,27 +289,19 @@ export function setupController(
             transition("hint-complete");
           }
         } else {
-          violated("hint-mode-without-session");
+          diag.record("input.ignored", { reason: "hint-no-session", mode });
         }
         return;
       }
 
       if (mode === "search") {
-        if (e.key === "Escape" && !isInputElement(e.target)) {
+        if (e.key === "Escape") {
           suppress(e);
           endSearchSessions();
           return;
         }
-        if (!searchSession && !finderSession) {
-          violated("search-mode-without-session");
-        } else if (
-          !isUiPresent("vimimin-search-bar") &&
-          !isUiPresent("vimimin-tab-finder") &&
-          performance.now() - searchStartedAt > SEARCH_UI_GRACE_MS
-        ) {
-          violated("search-session-without-ui");
-        }
-        diag.record("input.ignored", { reason: "search", mode });
+        const reason = searchStuckReason();
+        if (reason) diag.record("input.ignored", { reason, mode });
         return;
       }
 

@@ -43,7 +43,7 @@ describe("EventRing", () => {
     }
     expect(ring.getPinned().map((e) => [e.type, e.count])).toEqual([
       ["finder.late_response", undefined],
-      ["input.ignored", 3],
+      ["input.ignored", 5],
     ]);
   });
 

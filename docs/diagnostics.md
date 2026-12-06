@@ -33,9 +33,9 @@ windows. Everything stays in `storage.local` until exported.
 
 - Each log keeps 300 events. Consecutive identical events are folded into one
   with `count` (first time `t`, last time `lastT`).
-- `pinned` keeps the first 10 and latest 10 failures, invariant violations and
-  starts of streaks (3 ignored, unmatched or no-effect inputs in a row), so
-  they survive later events.
+- `pinned` keeps the first 10 and latest 10 failures and streaks (3 or more
+  ignored, unmatched or no-effect inputs in a row), so they survive later
+  events.
 - `meta.dropped` counts events evicted by the size limit.
 - Logs are written 2 s after the last event (at most every 10 s), on
   `pagehide` and when the tab is hidden.
@@ -52,7 +52,7 @@ context), `t`, `type`, `f` (fields), `count`/`lastT` when folded.
 | `enabled.changed` | `enabled`, `source` (`init`/`shortcut`/`toolbar`) |
 | `page.lifecycle` | `kind` (`pageshow`/`pagehide`/`visible`/`hidden`/`spa-nav`), `persisted`, `mode` |
 | `focus.changed` | `kind` (`body`/`input`/`iframe`/`shadow-host`/`vimimin-ui`/...), `editable` |
-| `input.ignored` | `reason` (`composing`/`disabled`/`insert`/`search`), `mode` |
+| `input.ignored` | `reason`, `mode` (see below) |
 | `input.untrusted` | `mode` (page-synthesized key event, still processed) |
 | `binding.unmatched` | `seqLen`, `mode` |
 | `mode.changed` | `from`, `to`, `event` |
@@ -60,7 +60,6 @@ context), `t`, `type`, `f` (fields), `count`/`lastT` when folded.
 | `command.failed` | `action`, error fields |
 | `finder.fetch_failed` / `finder.late_response` | `finder`, error fields |
 | `message.failed` | `msgType`, error fields |
-| `state.invariant_violated` | `rule`, `mode` |
 | `background.started` | `reason` (`wake`/`startup`/`install`/`update`) |
 | `background.error` | `source`, error fields |
 
@@ -72,16 +71,24 @@ user-defined action names, are recorded as `other`.
 page scrolls an inner element), `shown` when UI opened, `none` when nothing
 could happen (`n` without a search, unknown action), and `unknown` otherwise.
 
-Invariant rules: `search-mode-without-session`, `search-session-without-ui`
-(no search UI for more than 3 s, e.g. the page removed it),
-`hint-mode-without-session`.
+`input.ignored` reasons:
+- `composing`: IME composition in progress.
+- `disabled`: turned off with Shift+Escape or the toolbar button.
+- `insert`: an editable element has focus.
+- `search-loading`: a finder is waiting for its list.
+- `search-unfocused`: the search UI is open but focus is elsewhere.
+- `search-no-ui`: in search mode, but the search UI is gone, for example
+  because the page removed it.
+- `search-no-session` / `hint-no-session`: the mode has no session (a bug).
+
+Typing into vimimin's own search UI is not recorded.
 
 ### Where did it break?
 
 | Stage | Look for |
 | --- | --- |
 | Key reached vimimin? | No events while keys were pressed: focus in an iframe (`focus.changed kind=iframe`), a page listener, or no content script (`snapshot.status = no-receiver`, `env.tab.scheme`, `env.tab.hostPermission`). |
-| Accepted? | `input.ignored`, `enabled.changed`, `mode.changed`, `state.invariant_violated` |
+| Accepted? | `input.ignored` and its `reason`, `enabled.changed`, `mode.changed` |
 | Resolved? | `binding.unmatched` (`seqLen: 2` then `1` means a broken sequence) |
 | Ran? | `command`, `command.failed`, `message.failed`, `finder.*` |
 | Had an effect? | `command.effect = none`, `rootScrollable` |

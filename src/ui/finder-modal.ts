@@ -1,4 +1,7 @@
+import { onOutside } from "./outside.js";
+
 const CONTAINER_ID = "vimimin-tab-finder";
+let cleanupOutside: (() => void) | null = null;
 
 const CONTAINER_STYLE = [
   "position: fixed",
@@ -82,10 +85,6 @@ export function showFinder(
         e.preventDefault();
         callbacks.onSelect();
         break;
-      case "Escape":
-        e.preventDefault();
-        callbacks.onClose();
-        break;
       case "ArrowUp":
         e.preventDefault();
         callbacks.onMoveUp();
@@ -108,17 +107,9 @@ export function showFinder(
     }
   });
 
-  input.addEventListener("blur", () => {
-    setTimeout(() => {
-      if (!input.isConnected) return;
-      if (!document.hasFocus()) return;
-      if (document.activeElement === input) return;
-      callbacks.onClose();
-    }, 0);
-  });
-
   document.documentElement.appendChild(container);
   input.focus();
+  cleanupOutside = onOutside(container, callbacks.onClose);
 }
 
 export function updateFinderList(
@@ -167,4 +158,6 @@ export function updateFinderList(
 
 export function removeFinder(): void {
   document.getElementById(CONTAINER_ID)?.remove();
+  cleanupOutside?.();
+  cleanupOutside = null;
 }

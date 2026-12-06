@@ -82,7 +82,6 @@ export async function setupDiagnostics(): Promise<void> {
   el("diag-retro").addEventListener("click", async () => {
     const res = (await browser.runtime.sendMessage({
       type: "diag-record",
-      trigger: "retroactive",
       minutes: Number(minutesInput.value),
     })) as { status?: string } | undefined;
     if (res?.status === "ok") showStatus("Record created.", "success");

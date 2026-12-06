@@ -86,26 +86,12 @@ describe("isContentMessage", () => {
 });
 
 describe("diag-record", () => {
-  it("validates the trigger and minutes", () => {
-    expect(
-      isContentMessage({
-        type: "diag-record",
-        trigger: "retroactive",
-        minutes: 30,
-      }),
-    ).toBe(true);
-    expect(isContentMessage({ type: "diag-record", trigger: "manual" })).toBe(
-      true,
-    );
-    expect(isContentMessage({ type: "diag-record", trigger: "auto" })).toBe(
+  it("accepts an optional positive number of minutes", () => {
+    expect(isContentMessage({ type: "diag-record" })).toBe(true);
+    expect(isContentMessage({ type: "diag-record", minutes: 30 })).toBe(true);
+    expect(isContentMessage({ type: "diag-record", minutes: -1 })).toBe(false);
+    expect(isContentMessage({ type: "diag-record", minutes: "30" })).toBe(
       false,
     );
-    expect(
-      isContentMessage({
-        type: "diag-record",
-        trigger: "retroactive",
-        minutes: -1,
-      }),
-    ).toBe(false);
   });
 });

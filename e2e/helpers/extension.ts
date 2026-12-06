@@ -93,7 +93,13 @@ export async function recordIncident(
           resolve(event.data.result);
         }
       });
-      window.postMessage({ type: "vimimin-e2e-record", trigger: t }, "*");
+      window.postMessage(
+        {
+          type: "vimimin-e2e-record",
+          minutes: t === "retroactive" ? 30 : undefined,
+        },
+        "*",
+      );
     });
   }, trigger);
 }

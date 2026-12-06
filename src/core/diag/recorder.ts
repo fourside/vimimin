@@ -91,8 +91,9 @@ export class DiagRecorder implements Diag {
     clearTimeout(this.timer);
     if (!this.enabled || this.dirtySince === null) return;
     this.dirtySince = null;
-    const data = JSON.parse(JSON.stringify(this.snapshot()));
-    await this.opts.storage.set({ [this.opts.key]: data }).catch(() => {});
+    await this.opts.storage
+      .set({ [this.opts.key]: this.snapshot() })
+      .catch(() => {});
   }
 
   private markDirty(): void {

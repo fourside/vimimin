@@ -26,7 +26,7 @@ export class EventRing {
       last.count = (last.count ?? 1) + 1;
       last.lastT = ev.t;
       if (last.count === STREAK_THRESHOLD && isStreak(last)) {
-        this.pin({ ...last });
+        this.pin(last);
       }
       return;
     }

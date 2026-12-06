@@ -13,11 +13,7 @@ export type ContentMessage =
   | { type: "bookmark-list" }
   | { type: "bookmark-toggle" }
   | { type: "history-list" }
-  | {
-      type: "diag-record";
-      trigger: "manual" | "retroactive";
-      minutes?: number;
-    };
+  | { type: "diag-record"; minutes?: number };
 
 export const CONTENT_MESSAGE_TYPES = [
   "get-enabled",
@@ -52,11 +48,12 @@ export function isContentMessage(value: unknown): value is ContentMessage {
   )
     return false;
   if (obj.type === "tab-open" && typeof obj.url !== "string") return false;
-  if (obj.type === "diag-record") {
-    if (obj.trigger !== "manual" && obj.trigger !== "retroactive") return false;
-    if (obj.minutes !== undefined && !((obj.minutes as number) > 0)) {
-      return false;
-    }
+  if (
+    obj.type === "diag-record" &&
+    obj.minutes !== undefined &&
+    !(typeof obj.minutes === "number" && obj.minutes > 0)
+  ) {
+    return false;
   }
   return true;
 }
@@ -79,7 +76,7 @@ export function isBackgroundMessage(
   return obj.type === "set-enabled" && typeof obj.enabled === "boolean";
 }
 
-export type TabInfo = {
+type TabInfo = {
   id: number;
   title: string;
   url: string;
@@ -90,7 +87,7 @@ export type TabListResponse = {
   tabs: TabInfo[];
 };
 
-export type FinderEntry = {
+type FinderEntry = {
   title: string;
   url: string;
 };

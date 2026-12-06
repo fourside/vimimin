@@ -22,13 +22,13 @@ test.describe("finder failure handling", () => {
       await setStorageItems(page, { e2eFault: { type, mode: "fail" } });
 
       await page.keyboard.press(key);
-      await page.waitForTimeout(300);
-      await expect(page.locator("#vimimin-tab-finder")).not.toBeAttached();
-
-      await page.keyboard.press("j");
       await expect
-        .poll(() => page.evaluate(() => window.scrollY))
+        .poll(async () => {
+          await page.keyboard.press("j");
+          return page.evaluate(() => window.scrollY);
+        })
         .toBeGreaterThan(0);
+      await expect(page.locator("#vimimin-tab-finder")).not.toBeAttached();
     });
 
     test(`${key}: late ${type} response after cancel does not open finder`, async ({
@@ -86,5 +86,15 @@ test.describe("finder failure handling", () => {
     await expect
       .poll(() => page.evaluate(() => window.scrollY))
       .toBeGreaterThan(0);
+  });
+
+  test("clicking inside the finder list keeps it open", async ({ page }) => {
+    await openFixture(page, "scroll-test.html");
+    await page.keyboard.press("t");
+    const finder = page.locator("#vimimin-tab-finder");
+    await expect(finder).toBeVisible();
+    await page.locator("#vimimin-tab-finder ul").click();
+    await page.waitForTimeout(100);
+    await expect(finder).toBeAttached();
   });
 });

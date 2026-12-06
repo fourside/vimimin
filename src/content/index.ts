@@ -16,36 +16,32 @@ import { createContentRecorder } from "./diag.js";
 declare const __E2E__: boolean;
 
 (async () => {
+  let stored: Record<string, unknown> | null = null;
+  try {
+    stored = await browser.storage.local.get(["userConfig", SETTINGS_KEY]);
+  } catch (e) {
+    console.warn("vimimin: failed to read storage", e);
+  }
+  const diag = createContentRecorder(
+    stored !== null && parseSettings(stored[SETTINGS_KEY]).enabled,
+  );
+
   let keymap = defaultKeymap;
   let siteinfos = defaultSiteinfos;
   let configLoaded = false;
-  let configError: unknown = null;
-  let diagEnabled = true;
-
   try {
-    const stored = await browser.storage.local.get([
-      "userConfig",
-      SETTINGS_KEY,
-    ]);
-    diagEnabled = parseSettings(stored[SETTINGS_KEY]).enabled;
-    if (stored.userConfig) {
+    if (stored?.userConfig) {
       const config = validateConfig(stored.userConfig);
       keymap = mergeKeymap(defaultKeymap, config.keymap);
       siteinfos = mergeSiteinfos(defaultSiteinfos, config.siteinfo);
     }
-    configLoaded = true;
+    configLoaded = stored !== null;
   } catch (e) {
-    configError = e;
-    diagEnabled = false;
-    console.warn("vimimin: failed to load user config, using defaults", e);
-  }
-
-  const diag = createContentRecorder(diagEnabled);
-  if (configError) {
     diag.record("content.init_failed", {
       stage: "config",
-      ...classifyError(configError),
+      ...classifyError(e),
     });
+    console.warn("vimimin: invalid user config, using defaults", e);
   }
 
   const registry = new ActionRegistry();
@@ -174,7 +170,7 @@ declare const __E2E__: boolean;
       }
       if (event.data?.type === "vimimin-e2e-record") {
         browser.runtime
-          .sendMessage({ type: "diag-record", trigger: event.data.trigger })
+          .sendMessage({ type: "diag-record", minutes: event.data.minutes })
           .then((result) => {
             window.postMessage(
               { type: "vimimin-e2e-record-done", result },

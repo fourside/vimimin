@@ -251,11 +251,9 @@ function handleMessage(
     case "history-list":
       return withE2EFault("history-list", historyList);
     case "diag-record":
-      if (message.trigger === "retroactive") {
-        return recordIncident("retroactive", undefined, message.minutes);
-      }
-      if (!__E2E__ || tabId === undefined) return;
-      return recordIncident("manual", tabId);
+      return message.minutes === undefined
+        ? recordIncident("manual", tabId)
+        : recordIncident("retroactive", undefined, message.minutes);
   }
 }
 
@@ -270,13 +268,7 @@ browser.action.onClicked.addListener(async (tab) => {
   await updateIcon(tab.id, res.enabled);
   await browser.tabs
     .sendMessage(tab.id, { type: "set-enabled", enabled: res.enabled })
-    .catch((e: unknown) => {
-      if (tab.incognito) return;
-      bgDiag.record("message.failed", {
-        msgType: "set-enabled",
-        ...classifyError(e),
-      });
-    });
+    .catch(() => {});
 });
 
 browser.tabs.onActivated.addListener(async ({ tabId }) => {
