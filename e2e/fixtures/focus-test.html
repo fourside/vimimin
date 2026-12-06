@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<title>Focus Test</title>
+	<style>
+		body { margin: 0; font-family: sans-serif; }
+		.controls { padding: 16px; display: flex; gap: 16px; align-items: center; }
+		.spacer { height: 5000px; background: linear-gradient(#eee, #999); }
+	</style>
+</head>
+<body>
+	<div class="controls">
+		<input id="text-input" type="text" placeholder="Type here">
+		<input id="checkbox" type="checkbox">
+		<input id="radio" type="radio" name="r">
+		<input id="submit" type="submit" value="Submit">
+		<select id="select"><option>one</option><option>two</option></select>
+		<open-host id="open-host"></open-host>
+		<closed-host id="closed-host"></closed-host>
+	</div>
+	<div class="spacer"></div>
+	<script>
+		customElements.define("open-host", class extends HTMLElement {
+			constructor() {
+				super();
+				this.attachShadow({ mode: "open" }).innerHTML =
+					'<input id="shadow-input" type="text" placeholder="open shadow">';
+			}
+		});
+		customElements.define("closed-host", class extends HTMLElement {
+			constructor() {
+				super();
+				const root = this.attachShadow({ mode: "closed" });
+				root.innerHTML = '<input type="text" placeholder="closed shadow">';
+				// Tests reach the input through this page-side reference.
+				window.__closedInput = root.querySelector("input");
+			}
+		});
+	</script>
+</body>
+</html>

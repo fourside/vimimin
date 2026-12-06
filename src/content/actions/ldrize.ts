@@ -1,5 +1,5 @@
 import type { ActionRegistry } from "../../core/action-registry.js";
-import { findItemIndex } from "../../core/ldrize.js";
+import { findItemScroll } from "../../core/ldrize.js";
 import type { Siteinfo } from "../../core/siteinfo.js";
 import { findSiteinfo } from "../../core/siteinfo.js";
 
@@ -40,10 +40,9 @@ export function applyLdrize(
       return;
     }
     const rects = Array.from(elements, (el) => el.getBoundingClientRect());
-    const index = findItemIndex(rects, THRESHOLD, "next");
-    const rect = index !== undefined ? rects[index] : undefined;
-    if (rect) {
-      window.scrollBy(0, rect.top - (window.innerHeight - rect.height) / 2);
+    const delta = findItemScroll(rects, window.innerHeight, THRESHOLD, "next");
+    if (delta !== undefined) {
+      window.scrollBy(0, delta);
     } else {
       originalDown?.();
     }
@@ -56,10 +55,9 @@ export function applyLdrize(
       return;
     }
     const rects = Array.from(elements, (el) => el.getBoundingClientRect());
-    const index = findItemIndex(rects, THRESHOLD, "prev");
-    const rect = index !== undefined ? rects[index] : undefined;
-    if (rect) {
-      window.scrollBy(0, rect.top - (window.innerHeight - rect.height) / 2);
+    const delta = findItemScroll(rects, window.innerHeight, THRESHOLD, "prev");
+    if (delta !== undefined) {
+      window.scrollBy(0, delta);
     } else {
       originalUp?.();
     }

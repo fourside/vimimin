@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<title>LDRize Test</title>
+	<style>
+		body { margin: 0; font-family: sans-serif; }
+		header { height: 100px; }
+		article { height: 150px; border-bottom: 1px solid #ccc; box-sizing: border-box; }
+	</style>
+</head>
+<body>
+	<header>header</header>
+	<script>
+		for (let i = 0; i < 40; i++) {
+			const a = document.createElement("article");
+			a.textContent = `item ${i}`;
+			a.dataset.index = String(i);
+			document.body.appendChild(a);
+		}
+	</script>
+</body>
+</html>

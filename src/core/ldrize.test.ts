@@ -1,46 +1,75 @@
 import { describe, expect, it } from "vitest";
-import { findItemIndex } from "./ldrize.js";
+import { findItemScroll } from "./ldrize.js";
 
-describe("findItemIndex", () => {
-  describe("next", () => {
-    it("returns first item with top > threshold", () => {
-      const rects = [{ top: -100 }, { top: 3 }, { top: 10 }, { top: 200 }];
-      expect(findItemIndex(rects, 5, "next")).toBe(2);
-    });
+const VIEWPORT = 720;
 
-    it("returns undefined when no item exceeds threshold", () => {
-      const rects = [{ top: -100 }, { top: 3 }, { top: 5 }];
-      expect(findItemIndex(rects, 5, "next")).toBeUndefined();
-    });
+function layout(start: number, heights: number[]) {
+  let y = start;
+  return heights.map((height) => {
+    const item = { y, height };
+    y += height;
+    return item;
+  });
+}
 
-    it("returns undefined for empty array", () => {
-      expect(findItemIndex([], 5, "next")).toBeUndefined();
-    });
+function rectsAt(items: { y: number; height: number }[], scrollY: number) {
+  return items.map((it) => ({ top: it.y - scrollY, height: it.height }));
+}
 
-    it("excludes item at exactly threshold", () => {
-      const rects = [{ top: 5 }];
-      expect(findItemIndex(rects, 5, "next")).toBeUndefined();
-    });
+function walk(
+  items: { y: number; height: number }[],
+  direction: "next" | "prev",
+  times: number,
+  scrollY: number,
+) {
+  const visited: number[] = [];
+  for (let i = 0; i < times; i++) {
+    const delta = findItemScroll(
+      rectsAt(items, scrollY),
+      VIEWPORT,
+      5,
+      direction,
+    );
+    if (delta === undefined) break;
+    scrollY += delta;
+    visited.push(
+      rectsAt(items, scrollY).findIndex(
+        (r) => Math.abs(r.top - (VIEWPORT - r.height) / 2) < 0.5,
+      ),
+    );
+  }
+  return visited;
+}
+
+describe("findItemScroll", () => {
+  it("moves to the following item each time after centering", () => {
+    const items = layout(100, Array(20).fill(150));
+    expect(walk(items, "next", 5, 1000)).toEqual([8, 9, 10, 11, 12]);
   });
 
-  describe("prev", () => {
-    it("returns last item with top < -threshold", () => {
-      const rects = [{ top: -200 }, { top: -10 }, { top: 3 }, { top: 100 }];
-      expect(findItemIndex(rects, 5, "prev")).toBe(1);
-    });
+  it("moves to the preceding item each time", () => {
+    const items = layout(100, Array(20).fill(150));
+    const tenth = items[10];
+    const scroll = tenth ? tenth.y + tenth.height / 2 - VIEWPORT / 2 : 0;
+    expect(walk(items, "prev", 3, scroll)).toEqual([9, 8, 7]);
+  });
 
-    it("returns undefined when no item is below -threshold", () => {
-      const rects = [{ top: -3 }, { top: 0 }, { top: 100 }];
-      expect(findItemIndex(rects, 5, "prev")).toBeUndefined();
-    });
+  it("does not pick the item that is already centered", () => {
+    const rects = [{ top: (VIEWPORT - 150) / 2, height: 150 }];
+    expect(findItemScroll(rects, VIEWPORT, 5, "next")).toBeUndefined();
+    expect(findItemScroll(rects, VIEWPORT, 5, "prev")).toBeUndefined();
+  });
 
-    it("returns undefined for empty array", () => {
-      expect(findItemIndex([], 5, "prev")).toBeUndefined();
-    });
+  it("aligns items taller than the viewport to the top", () => {
+    const rects = [
+      { top: 0, height: 2000 },
+      { top: 2000, height: 2000 },
+    ];
+    expect(findItemScroll(rects, VIEWPORT, 5, "next")).toBe(2000);
+  });
 
-    it("excludes item at exactly -threshold", () => {
-      const rects = [{ top: -5 }];
-      expect(findItemIndex(rects, 5, "prev")).toBeUndefined();
-    });
+  it("returns undefined for an empty list", () => {
+    expect(findItemScroll([], VIEWPORT, 5, "next")).toBeUndefined();
+    expect(findItemScroll([], VIEWPORT, 5, "prev")).toBeUndefined();
   });
 });

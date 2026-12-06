@@ -1,25 +1,23 @@
-type Rect = { readonly top: number };
+type Rect = { readonly top: number; readonly height: number };
 
-export function findItemIndex(
+function offsetToRest(rect: Rect, viewportHeight: number): number {
+  if (rect.height >= viewportHeight) return rect.top;
+  return rect.top - (viewportHeight - rect.height) / 2;
+}
+
+export function findItemScroll(
   rects: readonly Rect[],
+  viewportHeight: number,
   threshold: number,
   direction: "next" | "prev",
 ): number | undefined {
+  const offsets = rects.map((r) => offsetToRest(r, viewportHeight));
   if (direction === "next") {
-    for (let i = 0; i < rects.length; i++) {
-      const rect = rects[i];
-      if (rect && rect.top > threshold) {
-        return i;
-      }
-    }
-    return undefined;
+    return offsets.find((o) => o > threshold);
   }
-
-  for (let i = rects.length - 1; i >= 0; i--) {
-    const rect = rects[i];
-    if (rect && rect.top < -threshold) {
-      return i;
-    }
+  for (let i = offsets.length - 1; i >= 0; i--) {
+    const o = offsets[i];
+    if (o !== undefined && o < -threshold) return o;
   }
   return undefined;
 }
