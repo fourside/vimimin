@@ -6,18 +6,18 @@ const nextPatterns = /^(next|次|›|»|→|>>|>)$/i;
 const prevPatterns = /^(prev|previous|前|‹|«|←|<<|<)$/i;
 
 function findPageLink(direction: Direction): string | undefined {
-  const rel = direction === "next" ? "next" : "prev";
   const textPattern = direction === "next" ? nextPatterns : prevPatterns;
 
-  // 1. <link rel="next|prev">
-  const link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+  const link = document.querySelector<HTMLLinkElement>(
+    `link[rel="${direction}"]`,
+  );
   if (link?.href) return link.href;
 
-  // 2. <a rel="next|prev">
-  const anchor = document.querySelector<HTMLAnchorElement>(`a[rel="${rel}"]`);
+  const anchor = document.querySelector<HTMLAnchorElement>(
+    `a[rel="${direction}"]`,
+  );
   if (anchor?.href) return anchor.href;
 
-  // 3. <a> with matching text content
   const anchors = document.querySelectorAll<HTMLAnchorElement>("a[href]");
   for (const a of anchors) {
     const text = a.textContent?.trim() ?? "";

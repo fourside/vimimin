@@ -1,6 +1,5 @@
 import type { Mode } from "../shared/types.js";
 
-/** Maps a key (or key sequence joined by " ") to an action name. */
 export type KeyBindings = Record<string, string>;
 
 export type Keymap = Record<Mode, KeyBindings>;

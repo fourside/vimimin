@@ -35,7 +35,7 @@ export function setupController(
   let lastSearch: SearchSession | null = null;
   let toggledByShortcut = false;
   let finderSession: FinderSession | null = null;
-  const handler = new KeyHandler(keymap);
+  const handler = new KeyHandler(keymap, handleAction);
 
   let lastKeydownAt: number | null = null;
   let lastFocusKind = "";
@@ -198,10 +198,6 @@ export function setupController(
       throw e;
     }
   }
-
-  handler.onTimeout = (actionName) => {
-    handleAction(actionName);
-  };
 
   const consumedKeys = new Set<string>();
 

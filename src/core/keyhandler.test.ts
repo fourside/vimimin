@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { KeyHandler, type Timer } from "./keyhandler.js";
 import type { Keymap } from "./keymap.js";
 
@@ -52,10 +52,12 @@ const testKeymap: Keymap = {
 describe("KeyHandler", () => {
   let fakeTimer: ReturnType<typeof createFakeTimer>;
   let handler: KeyHandler;
+  let timeoutSpy: Mock<(action: string) => void>;
 
   beforeEach(() => {
     fakeTimer = createFakeTimer();
-    handler = new KeyHandler(testKeymap, fakeTimer.timer);
+    timeoutSpy = vi.fn();
+    handler = new KeyHandler(testKeymap, timeoutSpy, fakeTimer.timer);
   });
 
   it("resolves single-key binding immediately", () => {
@@ -90,21 +92,16 @@ describe("KeyHandler", () => {
       expect(handler.feed("x", "normal")).toBeNull();
     });
 
-    it("resolves via timeout callback when sequence is a valid prefix that times out", () => {
-      const timeoutSpy = vi.fn();
-      handler.onTimeout = timeoutSpy;
-
+    it("fires nothing on timeout when the buffered prefix is not itself bound", () => {
       handler.feed("g", "normal");
       fakeTimer.fireAll();
 
-      // g alone is not a valid binding, so timeout should not fire action
       expect(timeoutSpy).not.toHaveBeenCalled();
     });
 
     it("resets buffer on reset()", () => {
       handler.feed("g", "normal");
       handler.reset();
-      // After reset, g should start fresh
       expect(handler.feed("g", "normal")).toBeNull();
       expect(handler.feed("g", "normal")).toBe("scroll-to-top");
     });
@@ -122,20 +119,18 @@ describe("KeyHandler", () => {
     };
 
     it("waits for possible longer sequence", () => {
-      const h = new KeyHandler(keymapWithOverlap, fakeTimer.timer);
+      const h = new KeyHandler(keymapWithOverlap, timeoutSpy, fakeTimer.timer);
       expect(h.feed("g", "normal")).toBeNull();
     });
 
     it("resolves to longer sequence when completed", () => {
-      const h = new KeyHandler(keymapWithOverlap, fakeTimer.timer);
+      const h = new KeyHandler(keymapWithOverlap, timeoutSpy, fakeTimer.timer);
       h.feed("g", "normal");
       expect(h.feed("g", "normal")).toBe("double-g");
     });
 
     it("resolves to single-key binding on timeout", () => {
-      const timeoutSpy = vi.fn();
-      const h = new KeyHandler(keymapWithOverlap, fakeTimer.timer);
-      h.onTimeout = timeoutSpy;
+      const h = new KeyHandler(keymapWithOverlap, timeoutSpy, fakeTimer.timer);
 
       h.feed("g", "normal");
       fakeTimer.fireAll();

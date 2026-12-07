@@ -33,7 +33,6 @@
 				super();
 				const root = this.attachShadow({ mode: "closed" });
 				root.innerHTML = '<input type="text" placeholder="closed shadow">';
-				// Tests reach the input through this page-side reference.
 				window.__closedInput = root.querySelector("input");
 			}
 		});
