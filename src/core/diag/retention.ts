@@ -1,4 +1,5 @@
-import type { StoredLog } from "./recorder.js";
+import { isObject } from "../../shared/guards.js";
+import { isStoredLog, type StoredLog } from "./recorder.js";
 
 export const CONTENT_LOG_PREFIX = "diag:c:";
 export const BG_LOG_PREFIX = "diag:bg:";
@@ -6,7 +7,7 @@ export const INCIDENT_PREFIX = "diag:inc:";
 export const SETTINGS_KEY = "diagSettings";
 
 export function parseSettings(value: unknown): { enabled: boolean } {
-  return { enabled: (value as { enabled?: unknown })?.enabled !== false };
+  return { enabled: !isObject(value) || value.enabled !== false };
 }
 
 export type IncidentTrigger = "manual" | "retroactive";
@@ -33,28 +34,52 @@ const LIMITS = {
 };
 
 function time(value: unknown): number {
-  const v = value as { meta?: { updatedAt?: number }; createdAt?: number };
-  return v.meta?.updatedAt ?? v.createdAt ?? 0;
+  if (!isObject(value)) {
+    return 0;
+  }
+  if (isObject(value.meta) && typeof value.meta.updatedAt === "number") {
+    return value.meta.updatedAt;
+  }
+  return typeof value.createdAt === "number" ? value.createdAt : 0;
+}
+
+export function isIncident(value: unknown): value is Incident {
+  return (
+    isObject(value) &&
+    typeof value.id === "string" &&
+    typeof value.createdAt === "number" &&
+    (value.trigger === "manual" || value.trigger === "retroactive") &&
+    isObject(value.window) &&
+    typeof value.window.fromT === "number" &&
+    typeof value.window.toT === "number" &&
+    isObject(value.env) &&
+    isObject(value.snapshot) &&
+    typeof value.snapshot.status === "string" &&
+    isObject(value.logs) &&
+    Array.isArray(value.logs.content) &&
+    Array.isArray(value.logs.background)
+  );
 }
 
 function newestFirst(dump: StorageDump, prefix: string) {
   return Object.entries(dump)
     .filter(([key]) => key.startsWith(prefix))
-    .sort(([, a], [, b]) => time(b) - time(a));
+    .toSorted(([, a], [, b]) => time(b) - time(a));
 }
 
 export function listLogs(
   dump: StorageDump,
   prefix: string,
 ): { key: string; log: StoredLog }[] {
-  return newestFirst(dump, prefix).map(([key, log]) => ({
-    key,
-    log: log as StoredLog,
-  }));
+  return newestFirst(dump, prefix).flatMap(([key, log]) =>
+    isStoredLog(log) ? [{ key, log }] : [],
+  );
 }
 
 export function listIncidents(dump: StorageDump): Incident[] {
-  return newestFirst(dump, INCIDENT_PREFIX).map(([, v]) => v as Incident);
+  return newestFirst(dump, INCIDENT_PREFIX).flatMap(([, v]) =>
+    isIncident(v) ? [v] : [],
+  );
 }
 
 export function selectKeysToPrune(dump: StorageDump): string[] {
@@ -69,7 +94,7 @@ export function buildExport(
   incidents: readonly Incident[],
   extension: { version: string; buildId: string },
   now: number,
-): unknown {
+) {
   return {
     format: "vimimin-diagnostics",
     formatVersion: 2,

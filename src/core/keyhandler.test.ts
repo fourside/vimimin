@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ActionName } from "./actions.js";
 import { KeyHandler } from "./keyhandler.js";
 import type { Keymap } from "./keymap.js";
 
@@ -15,7 +16,7 @@ const overlapKeymap: Keymap = {
 };
 
 describe("KeyHandler", () => {
-  const onTimeout = vi.fn();
+  const onTimeout = vi.fn<(action: ActionName) => void>();
 
   beforeEach(() => {
     vi.useFakeTimers();

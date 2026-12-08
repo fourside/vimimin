@@ -27,8 +27,7 @@ export function isEditable(el: Element | null): boolean {
 }
 
 function shadowRootOf(el: Element): ShadowRoot | null {
-  const ext = el as Element & { openOrClosedShadowRoot?: ShadowRoot | null };
-  return ext.openOrClosedShadowRoot ?? el.shadowRoot;
+  return el.openOrClosedShadowRoot ?? el.shadowRoot;
 }
 
 export function deepActiveElement(): Element | null {

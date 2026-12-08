@@ -1,3 +1,4 @@
+import { isObject } from "../../shared/guards.js";
 import { ERR_CLASSES, type ERR_CODES, SCHEMES } from "./schema.js";
 
 type ErrInfo = {
@@ -20,14 +21,10 @@ const ERR_CODE_PATTERNS: readonly [RegExp, ErrInfo["errCode"]][] = [
 ];
 
 export function classifyError(e: unknown): ErrInfo {
-  if (typeof e !== "object" || e === null || !("message" in e)) {
+  if (!isObject(e) || !("message" in e)) {
     return { errClass: "non-error", errCode: "non-error" };
   }
-  const { name, message, stack } = e as {
-    name?: unknown;
-    message?: unknown;
-    stack?: unknown;
-  };
+  const { name, message, stack } = e;
   const errClass = ERR_CLASSES.find((c) => c === name) ?? "Error";
   const errCode =
     ERR_CODE_PATTERNS.find(([p]) => p.test(String(message)))?.[1] ?? "other";

@@ -1,3 +1,5 @@
+import { isObject } from "./guards.js";
+
 export type ContentMessage =
   | { type: "get-enabled" }
   | { type: "set-enabled"; enabled: boolean }
@@ -46,19 +48,19 @@ const validators: {
   "diag-record": (m) => optional(isPositive)(m.minutes),
 };
 
-export const CONTENT_MESSAGE_TYPES = Object.keys(
-  validators,
-) as ContentMessage["type"][];
+function isContentMessageType(type: string): type is ContentMessage["type"] {
+  return Object.hasOwn(validators, type);
+}
+
+export const CONTENT_MESSAGE_TYPES =
+  Object.keys(validators).filter(isContentMessageType);
 
 export function isContentMessage(value: unknown): value is ContentMessage {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const m = value as Fields;
   return (
-    typeof m.type === "string" &&
-    Object.hasOwn(validators, m.type) &&
-    validators[m.type as ContentMessage["type"]](m)
+    isObject(value) &&
+    typeof value.type === "string" &&
+    isContentMessageType(value.type) &&
+    validators[value.type](value)
   );
 }
 
@@ -78,14 +80,13 @@ type BackgroundMessage =
 export function isBackgroundMessage(
   value: unknown,
 ): value is BackgroundMessage {
-  if (typeof value !== "object" || value === null) {
+  if (!isObject(value)) {
     return false;
   }
-  const obj = value as Record<string, unknown>;
-  if (obj.type === "diag-snapshot") {
+  if (value.type === "diag-snapshot") {
     return true;
   }
-  return obj.type === "set-enabled" && typeof obj.enabled === "boolean";
+  return value.type === "set-enabled" && typeof value.enabled === "boolean";
 }
 
 export type TabInfo = {
@@ -111,3 +112,20 @@ export type BookmarkListResponse = {
 export type HistoryListResponse = {
   history: FinderEntry[];
 };
+
+export function isFinderEntry(value: unknown): value is FinderEntry {
+  return (
+    isObject(value) &&
+    typeof value.title === "string" &&
+    typeof value.url === "string"
+  );
+}
+
+export function isTabInfo(value: unknown): value is TabInfo {
+  return (
+    isObject(value) &&
+    typeof value.id === "number" &&
+    typeof value.active === "boolean" &&
+    isFinderEntry(value)
+  );
+}

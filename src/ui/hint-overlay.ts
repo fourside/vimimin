@@ -14,16 +14,15 @@ const LABEL_STYLE = [
 const CONTAINER_ID = "vimimin-hint-container";
 
 function getOrCreateContainer(): HTMLDivElement {
-  let container = document.getElementById(
-    CONTAINER_ID,
-  ) as HTMLDivElement | null;
-  if (!container) {
-    container = document.createElement("div");
-    container.id = CONTAINER_ID;
-    container.style.cssText =
-      "position: fixed; top: 0; left: 0; z-index: 2147483647; pointer-events: none;";
-    document.documentElement.appendChild(container);
+  const existing = document.getElementById(CONTAINER_ID);
+  if (existing instanceof HTMLDivElement) {
+    return existing;
   }
+  const container = document.createElement("div");
+  container.id = CONTAINER_ID;
+  container.style.cssText =
+    "position: fixed; top: 0; left: 0; z-index: 2147483647; pointer-events: none;";
+  document.documentElement.appendChild(container);
   return container;
 }
 

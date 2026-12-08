@@ -1,5 +1,6 @@
 import { isBlacklisted } from "../core/blacklist.js";
 import { classifyError } from "../core/diag/sanitize.js";
+import { isObject } from "../shared/guards.js";
 import type {
   BackgroundResponse,
   BookmarkListResponse,
@@ -14,17 +15,15 @@ declare const __E2E__: boolean;
 
 async function applyE2EFault(type: string): Promise<void> {
   const { e2eFault } = await browser.storage.local.get("e2eFault");
-  const fault = e2eFault as
-    | { type?: unknown; mode?: unknown; ms?: unknown }
-    | undefined;
-  if (!fault || fault.type !== type) {
+  if (!isObject(e2eFault) || e2eFault.type !== type) {
     return;
   }
-  if (fault.mode === "fail") {
+  if (e2eFault.mode === "fail") {
     throw new Error("e2e: injected failure");
   }
-  if (fault.mode === "delay" && typeof fault.ms === "number") {
-    await new Promise((r) => setTimeout(r, fault.ms as number));
+  const { ms } = e2eFault;
+  if (e2eFault.mode === "delay" && typeof ms === "number") {
+    await new Promise((r) => setTimeout(r, ms));
   }
 }
 
@@ -51,12 +50,14 @@ async function getEnabled(
   url: string,
 ): Promise<BackgroundResponse> {
   const key = storageKey(tabId);
-  const result = await browser.storage.session.get(key);
-  if (key in result) {
-    return { enabled: result[key] as boolean };
+  const stored = (await browser.storage.session.get(key))[key];
+  if (typeof stored === "boolean") {
+    return { enabled: stored };
   }
-  const data = await browser.storage.local.get("blacklist");
-  const patterns = (data.blacklist as string[] | undefined) ?? [];
+  const { blacklist } = await browser.storage.local.get("blacklist");
+  const patterns = Array.isArray(blacklist)
+    ? blacklist.filter((p): p is string => typeof p === "string")
+    : [];
   return { enabled: !isBlacklisted(url, patterns) };
 }
 
@@ -115,14 +116,18 @@ async function tabLast(): Promise<void> {
 async function tabList(): Promise<TabListResponse> {
   const tabs = await browser.tabs.query({ currentWindow: true });
   return {
-    tabs: tabs
-      .filter((t) => t.id !== undefined)
-      .map((t) => ({
-        id: t.id as number,
-        title: t.title ?? "",
-        url: t.url ?? "",
-        active: t.active ?? false,
-      })),
+    tabs: tabs.flatMap((t) =>
+      t.id === undefined
+        ? []
+        : [
+            {
+              id: t.id,
+              title: t.title ?? "",
+              url: t.url ?? "",
+              active: t.active ?? false,
+            },
+          ],
+    ),
   };
 }
 
@@ -147,9 +152,9 @@ async function bookmarkToggle(url: string, title: string): Promise<void> {
 async function bookmarkList(): Promise<BookmarkListResponse> {
   const nodes = await browser.bookmarks.search({});
   return {
-    bookmarks: nodes
-      .filter((n) => n.url)
-      .map((n) => ({ title: n.title, url: n.url as string })),
+    bookmarks: nodes.flatMap((n) =>
+      n.url ? [{ title: n.title, url: n.url }] : [],
+    ),
   };
 }
 
@@ -160,9 +165,9 @@ async function historyList(): Promise<HistoryListResponse> {
     startTime: 0,
   });
   return {
-    history: items
-      .filter((h) => h.url)
-      .map((h) => ({ title: h.title ?? "", url: h.url as string })),
+    history: items.flatMap((h) =>
+      h.url ? [{ title: h.title ?? "", url: h.url }] : [],
+    ),
   };
 }
 
@@ -183,14 +188,14 @@ browser.runtime.onSuspend.addListener(() => {
 self.addEventListener("error", (e) => {
   bgDiag.record("background.error", {
     source: "error",
-    ...classifyError((e as ErrorEvent).error),
+    ...classifyError(e.error),
   });
 });
 
 self.addEventListener("unhandledrejection", (e) => {
   bgDiag.record("background.error", {
     source: "unhandledrejection",
-    ...classifyError((e as PromiseRejectionEvent).reason),
+    ...classifyError(e.reason),
   });
 });
 
@@ -233,28 +238,28 @@ function handleMessage(
         .set({ [storageKey(tabId)]: message.enabled })
         .then(() => updateIcon(tabId, message.enabled));
     case "tab-next":
-      return tabNext() as Promise<unknown>;
+      return tabNext();
     case "tab-prev":
-      return tabPrev() as Promise<unknown>;
+      return tabPrev();
     case "tab-close": {
       const closeId = message.tabId ?? tabId;
       if (closeId === undefined) {
         return;
       }
-      return tabClose(closeId) as Promise<unknown>;
+      return tabClose(closeId);
     }
     case "tab-restore":
-      return tabRestore() as Promise<unknown>;
+      return tabRestore();
     case "tab-first":
-      return tabFirst() as Promise<unknown>;
+      return tabFirst();
     case "tab-last":
-      return tabLast() as Promise<unknown>;
+      return tabLast();
     case "tab-list":
       return withE2EFault("tab-list", tabList);
     case "tab-switch":
-      return tabSwitch(message.tabId) as Promise<unknown>;
+      return tabSwitch(message.tabId);
     case "tab-open":
-      return tabOpen(message.url) as Promise<unknown>;
+      return tabOpen(message.url);
     case "bookmark-list":
       return withE2EFault("bookmark-list", bookmarkList);
     case "bookmark-toggle": {
@@ -263,7 +268,7 @@ function handleMessage(
       if (!toggleUrl) {
         return;
       }
-      return bookmarkToggle(toggleUrl, toggleTitle) as Promise<unknown>;
+      return bookmarkToggle(toggleUrl, toggleTitle);
     }
     case "history-list":
       return withE2EFault("history-list", historyList);
@@ -292,7 +297,7 @@ browser.action.onClicked.addListener(async (tab) => {
 
 browser.tabs.onActivated.addListener(async ({ tabId }) => {
   const key = storageKey(tabId);
-  const result = await browser.storage.session.get(key);
-  const enabled = key in result ? (result[key] as boolean) : true;
+  const stored = (await browser.storage.session.get(key))[key];
+  const enabled = typeof stored === "boolean" ? stored : true;
   await updateIcon(tabId, enabled);
 });

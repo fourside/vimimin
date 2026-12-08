@@ -7,18 +7,16 @@ import {
   parseSettings,
   SETTINGS_KEY,
 } from "../core/diag/retention.js";
+import { isObject } from "../shared/guards.js";
 import { sendToBackground } from "../shared/messages.js";
+import { getById } from "./dom.js";
 
 declare const __BUILD_ID__: string;
 
-function el<T extends HTMLElement>(id: string): T {
-  return document.getElementById(id) as T;
-}
-
-const enabledBox = el<HTMLInputElement>("diag-enabled");
-const minutesInput = el<HTMLInputElement>("diag-minutes");
-const statusEl = el<HTMLSpanElement>("diag-status");
-const listEl = el<HTMLUListElement>("diag-list");
+const enabledBox = getById("diag-enabled", HTMLInputElement);
+const minutesInput = getById("diag-minutes", HTMLInputElement);
+const statusEl = getById("diag-status", HTMLSpanElement);
+const listEl = getById("diag-list", HTMLUListElement);
 
 function showStatus(message: string, type: "success" | "error"): void {
   statusEl.textContent = message;
@@ -84,27 +82,41 @@ export async function setupDiagnostics(): Promise<void> {
     );
   });
 
-  el("diag-retro").addEventListener("click", async () => {
-    const res = (await sendToBackground({
-      type: "diag-record",
-      minutes: Number(minutesInput.value),
-    })) as { status?: string } | undefined;
-    if (res?.status === "ok") {
-      showStatus("Record created.", "success");
-    } else {
-      showStatus(`Could not create a record (${res?.status}).`, "error");
-    }
-  });
+  getById("diag-retro", HTMLButtonElement).addEventListener(
+    "click",
+    async () => {
+      const res = await sendToBackground({
+        type: "diag-record",
+        minutes: Number(minutesInput.value),
+      });
+      const status = isObject(res) ? res.status : undefined;
+      if (status === "ok") {
+        showStatus("Record created.", "success");
+      } else {
+        showStatus(`Could not create a record (${String(status)}).`, "error");
+      }
+    },
+  );
 
-  el("diag-export-all").addEventListener("click", () => void exportAll());
+  getById("diag-export-all", HTMLButtonElement).addEventListener(
+    "click",
+    () => void exportAll(),
+  );
 
-  el("diag-delete-all").addEventListener("click", async () => {
-    if (!confirm("Delete all diagnostic records and logs?")) {
-      return;
-    }
-    await removeByPrefix([INCIDENT_PREFIX, CONTENT_LOG_PREFIX, BG_LOG_PREFIX]);
-    showStatus("All records and logs deleted.", "success");
-  });
+  getById("diag-delete-all", HTMLButtonElement).addEventListener(
+    "click",
+    async () => {
+      if (!confirm("Delete all diagnostic records and logs?")) {
+        return;
+      }
+      await removeByPrefix([
+        INCIDENT_PREFIX,
+        CONTENT_LOG_PREFIX,
+        BG_LOG_PREFIX,
+      ]);
+      showStatus("All records and logs deleted.", "success");
+    },
+  );
 
   browser.storage.onChanged.addListener((changes, area) => {
     if (

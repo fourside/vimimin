@@ -1,3 +1,4 @@
+import { isObject } from "../../shared/guards.js";
 import { EventRing, type RingLimits } from "./ring.js";
 import { sanitizeStack } from "./sanitize.js";
 import {
@@ -14,6 +15,17 @@ export type StoredLog = {
   events: readonly DiagEvent[];
   pinned: readonly DiagEvent[];
 };
+
+export function isStoredLog(value: unknown): value is StoredLog {
+  return (
+    isObject(value) &&
+    isObject(value.meta) &&
+    typeof value.meta.updatedAt === "number" &&
+    typeof value.meta.dropped === "number" &&
+    Array.isArray(value.events) &&
+    Array.isArray(value.pinned)
+  );
+}
 
 export type Diag = {
   record(type: DiagEventType, fields?: Record<string, unknown>): void;

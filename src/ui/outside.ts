@@ -1,6 +1,6 @@
 export function onOutside(container: Element, close: () => void): () => void {
   const handler = (e: Event) => {
-    if (!container.contains(e.target as Node)) {
+    if (!(e.target instanceof Node && container.contains(e.target))) {
       close();
     }
   };

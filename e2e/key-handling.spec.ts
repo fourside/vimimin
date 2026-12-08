@@ -16,6 +16,23 @@ async function expectJScrolls(page: Page): Promise<void> {
   await expect.poll(() => scrollY(page)).toBeGreaterThan(before);
 }
 
+async function centered(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const mid = window.innerHeight / 2;
+    let best = -1;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const a of document.querySelectorAll<HTMLElement>("article")) {
+      const r = a.getBoundingClientRect();
+      const dist = Math.abs(r.top + r.height / 2 - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = Number(a.dataset.index);
+      }
+    }
+    return best;
+  });
+}
+
 test.describe("insert mode detection", () => {
   test.beforeEach(async ({ page }) => {
     await openFixture(page, "focus-test.html");
@@ -56,17 +73,9 @@ test.describe("insert mode detection", () => {
   test("typing in a closed shadow DOM input is not intercepted", async ({
     page,
   }) => {
-    await page.evaluate(() =>
-      (
-        window as unknown as { __closedInput: HTMLInputElement }
-      ).__closedInput.focus(),
-    );
+    await page.evaluate(() => window.__closedInput.focus());
     await page.keyboard.type("jk");
-    const value = await page.evaluate(
-      () =>
-        (window as unknown as { __closedInput: HTMLInputElement }).__closedInput
-          .value,
-    );
+    const value = await page.evaluate(() => window.__closedInput.value);
     expect(value).toBe("jk");
     expect(await scrollY(page)).toBe(0);
   });
@@ -120,9 +129,7 @@ test.describe("modifier keys", () => {
         });
       });
       await page.keyboard.press(combo);
-      const prevented = await page.evaluate(
-        () => (window as unknown as { __prevented: boolean[] }).__prevented,
-      );
+      const prevented = await page.evaluate(() => window.__prevented);
       expect(prevented).toEqual([false]);
       expect(await scrollY(page)).toBe(0);
     });
@@ -141,23 +148,6 @@ test.describe("LDRize", () => {
   test.afterEach(async ({ page }) => {
     await setUserConfig(page, {});
   });
-
-  async function centered(page: Page): Promise<number> {
-    return page.evaluate(() => {
-      const mid = window.innerHeight / 2;
-      let best = -1;
-      let bestDist = Number.POSITIVE_INFINITY;
-      for (const a of document.querySelectorAll<HTMLElement>("article")) {
-        const r = a.getBoundingClientRect();
-        const dist = Math.abs(r.top + r.height / 2 - mid);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = Number(a.dataset.index);
-        }
-      }
-      return best;
-    });
-  }
 
   test("j moves to the next item each time", async ({ page }) => {
     for (let i = 0; i < 6; i++) {

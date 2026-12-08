@@ -13,15 +13,16 @@ function layout(start: number, heights: number[]) {
 }
 
 function rectsAt(items: { y: number; height: number }[], scrollY: number) {
-  return items.map((it) => ({ top: it.y - scrollY, height: it.height }));
+  return items.map((item) => ({ top: item.y - scrollY, height: item.height }));
 }
 
 function walk(
   items: { y: number; height: number }[],
   direction: "next" | "prev",
   times: number,
-  scrollY: number,
+  startY: number,
 ) {
+  let scrollY = startY;
   const visited: number[] = [];
   for (let i = 0; i < times; i++) {
     const delta = findItemScroll(

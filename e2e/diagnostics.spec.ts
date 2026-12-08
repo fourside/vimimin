@@ -1,4 +1,6 @@
 import type { Page } from "@playwright/test";
+import { isStoredLog, type StoredLog } from "../src/core/diag/recorder.js";
+import { type Incident, isIncident } from "../src/core/diag/retention.js";
 import {
   expect,
   getDiagnostics,
@@ -8,38 +10,24 @@ import {
   test,
 } from "./helpers/extension.js";
 
-type Ev = {
-  type: string;
-  f: Record<string, unknown>;
-  count?: number;
-};
-type Log = {
-  meta: Record<string, unknown>;
-  events: Ev[];
-  pinned: Ev[];
-};
-type IncidentJson = {
-  trigger: string;
-  snapshot: { status: string; state?: Record<string, unknown> };
-  logs: {
-    content: (Log & { key: string; focusTab: boolean })[];
-    background: Log[];
-  };
-};
-
-async function ownLog(page: Page): Promise<Log> {
-  const { data, inst } = await getDiagnostics(page);
-  return data[inst] as Log;
+function toLog(value: unknown): StoredLog {
+  if (!isStoredLog(value)) {
+    throw new Error("not a diagnostics log");
+  }
+  return value;
 }
 
-async function incidents(
-  page: Page,
-  trigger?: string,
-): Promise<IncidentJson[]> {
+async function ownLog(page: Page): Promise<StoredLog> {
+  const { data, inst } = await getDiagnostics(page);
+  return toLog(data[inst]);
+}
+
+async function incidents(page: Page, trigger?: string): Promise<Incident[]> {
   const { data } = await getDiagnostics(page);
   return Object.entries(data)
     .filter(([k]) => k.startsWith("diag:inc:"))
-    .map(([, v]) => v as IncidentJson)
+    .map(([, v]) => v)
+    .filter(isIncident)
     .filter((i) => trigger === undefined || i.trigger === trigger);
 }
 
@@ -101,8 +89,8 @@ test.describe("diagnostics", () => {
     const { data, inst } = await getDiagnostics(page);
     expect(inst).not.toBe(first.inst);
     expect(data[first.inst]).toBeDefined();
-    const before = data[first.inst] as Log;
-    const after = data[inst] as Log;
+    const before = toLog(data[first.inst]);
+    const after = toLog(data[inst]);
     expect(before.meta.tabId).toBe(after.meta.tabId);
   });
 
@@ -127,7 +115,7 @@ test.describe("diagnostics", () => {
 
     const [inc] = await incidents(page2, "manual");
     expect(inc?.snapshot.status).toBe("ok");
-    expect(inc?.snapshot.state?.mode).toBe("normal");
+    expect(inc?.snapshot.state).toMatchObject({ mode: "normal" });
     const other = inc?.logs.content.find((l) => l.key === firstKey);
     expect(other?.focusTab).toBe(false);
     expect(inc?.logs.content.some((l) => l.focusTab)).toBe(true);

@@ -61,8 +61,12 @@ export type PageActionName = {
   [K in ActionName]: (typeof ACTIONS)[K]["kind"] extends "page" ? K : never;
 }[ActionName];
 
-export const ACTION_NAMES = Object.keys(ACTIONS) as ActionName[];
-
 export function isActionName(value: string): value is ActionName {
   return Object.hasOwn(ACTIONS, value);
+}
+
+export const ACTION_NAMES = Object.keys(ACTIONS).filter(isActionName);
+
+export function isPageActionName(name: ActionName): name is PageActionName {
+  return ACTIONS[name].kind === "page";
 }
