@@ -58,7 +58,7 @@ function propertyChains(parsed) {
   for (const sf of parsed) {
     walk(sf, (node) => {
       if (ts.isPropertyAccessExpression(node)) {
-        chains.add(node.getText(sf).replace(/\s+/g, ""));
+        chains.add(node.getText(sf).replace(/\s+/g, "").replace(/\?\./g, "."));
       }
     });
   }
@@ -111,7 +111,12 @@ function constStrings(sf) {
           (ts.isStringLiteral(decl.initializer) ||
             ts.isNoSubstitutionTemplateLiteral(decl.initializer))
         ) {
-          constants.set(decl.name.text, decl.initializer.text);
+          const { text } = decl.initializer;
+          const seen = constants.get(decl.name.text);
+          constants.set(
+            decl.name.text,
+            seen === undefined || seen === text ? text : null,
+          );
         }
       }
     }
@@ -132,6 +137,12 @@ function checkPageFacingFile(sf) {
         : ts.isIdentifier(valueNode)
           ? constants.get(valueNode.text)
           : undefined;
+    if (value === null) {
+      errors.push(
+        `${where(node)}: ${kind} comes from a const name bound to different strings in this file`,
+      );
+      return;
+    }
     if (value === undefined) {
       errors.push(
         `${where(node)}: ${kind} must be a string literal or a const string in this file`,
@@ -186,12 +197,15 @@ function checkPageFacingFile(sf) {
         }
       }
       if (
-        (method === "add" || method === "toggle") &&
+        (method === "add" || method === "toggle" || method === "replace") &&
         ts.isPropertyAccessExpression(receiver) &&
         receiver.name.text === "classList"
       ) {
-        const classes =
-          method === "add" ? node.arguments : node.arguments.slice(0, 1);
+        const classes = {
+          add: node.arguments,
+          toggle: node.arguments.slice(0, 1),
+          replace: node.arguments.slice(1, 2),
+        }[method];
         for (const arg of classes) {
           checkName(node, "class", arg);
         }
