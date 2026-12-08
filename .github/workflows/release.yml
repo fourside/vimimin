@@ -19,6 +19,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      - name: Check tag, versions and changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/release-notes.mjs "$TAG" > /dev/null
+
       - run: npm ci
 
       - name: Typecheck
@@ -79,4 +84,7 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" web-ext-artifacts/*.xpi --title "${{ github.ref_name }}" --generate-notes
+          TAG: ${{ github.ref_name }}
+        run: |
+          node scripts/release-notes.mjs "$TAG" > release-notes.md
+          gh release create "$TAG" web-ext-artifacts/*.xpi --title "$TAG" --notes-file release-notes.md
