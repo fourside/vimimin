@@ -3,15 +3,16 @@
 ## Commands
 
 ```bash
-npm run build        # esbuild → dist/ (content.js, background.js, manifest, icons)
+npm run build        # esbuild → dist/ (content.js, background.js, options.js, manifest, icons)
 npm run dev          # live-reload dev server with web-ext + Firefox
-npm run check        # biome check (format + lint)
-npm run format       # biome check --write (format + lint + autofix)
-npm run lint         # biome lint only
+npm run check        # biome format check + oxlint + scripts/check-extension.mjs
+npm run format       # biome format and organize imports (writes files)
+npm run lint         # oxlint only
+npm run lint:ext     # build, then web-ext lint with warnings as errors
 npm run typecheck    # tsc (src + e2e)
-npm run knip         # detect unused exports/imports
+npm run knip         # detect unused files, exports and dependencies
 npm test             # vitest run
-npm run test:e2e     # playwright test (builds with E2E flag automatically)
+npm run test:e2e     # playwright test (builds with the E2E flag automatically)
 npm run test:watch   # vitest watch mode
 ```
 
@@ -20,31 +21,33 @@ Run a single E2E spec: `npx playwright test e2e/scroll.spec.ts`
 
 ## Architecture
 
-Three entry points bundled by esbuild (IIFE, target firefox115):
+Three entry points bundled by esbuild (IIFE, target firefox142):
 
-- **`src/content/`** — Content script injected on all pages. `controller.ts` is the central dispatcher that reads the current mode and delegates to the appropriate session or action.
-- **`src/background/`** — Background script. Handles tab operations, per-tab enabled state (session storage), blacklist checks (local storage), and toolbar icon updates.
-- **`src/core/`** — Pure logic with no DOM or browser API dependencies. All unit tests live here alongside their modules.
-- **`src/shared/`** — Message types (`ContentMessage`, `BackgroundResponse`) for typed content↔background communication via `browser.runtime.sendMessage`.
-- **`src/ui/`** — DOM-creating UI components (hint overlay, search bar, tab finder modal). Z-index is max safe integer.
-- **`src/options/`** — Extension options page (blacklist configuration UI).
+- **`src/content/`** — Content script injected on all pages. `controller.ts` owns the mode state and dispatches actions; `actions/` holds the DOM-side implementations.
+- **`src/background/`** — Background script. Handles tab, bookmark and history operations, per-tab enabled state (session storage), blacklist checks (local storage), and toolbar icon updates.
+- **`src/options/`** — Options page: user config (keymap / siteinfo JSON) and diagnostics.
+- **`src/core/`** — Pure logic with no DOM or browser API dependencies, unit-tested alongside each module.
+- **`src/shared/`** — Code used by more than one entry point: content↔background message types and validation (`messages.ts`), `isObject` guard.
+- **`src/ui/`** — DOM-creating UI components (hint overlay, search bar, finder modal).
 - **`src/core/diag/`** — Diagnostic event schema, bounded log, sanitization and retention (pure). Wired in by `src/content/diag.ts`, `src/background/diag.ts` and the options page. See [diagnostics.md](diagnostics.md).
-- **`src/types/webextension.d.ts`** — Hand-written minimal type declarations for the `browser.*` APIs used.
+- **`src/types/`** — Hand-written declarations for the `browser.*` APIs used and Firefox-only DOM properties.
 
 ### Key patterns
 
-**Modes:** normal → insert / hint / search. Transitions are deterministic via `nextMode()` in `core/mode.ts` driven by `ModeEvent` values. Tab-finder, bookmark-finder, and history-finder are Sessions that reuse the search mode.
+**Actions:** `core/actions.ts` maps every action name to what it does (`page`, `hint`, `search`, `finder`, `background`). `ActionName` is derived from that table, keymap values are `ActionName`, and the controller dispatches with one `switch` on the action kind. Page actions are an exhaustive record in `content/actions/page-actions.ts`.
 
-**Sessions:** `HintSession`, `SearchSession`, `TabFinderSession`, `BookmarkFinderSession`, `HistoryFinderSession` each manage mode-specific state and UI lifecycle with a callback-based cleanup pattern.
+**Modes:** `core/mode.ts` defines `ModeState` (normal / insert / hint with its session / search with its session) and `nextState()`. A hint or search mode always carries its session, so a mode without a session cannot exist. Tab, bookmark and history finders are `FinderSession`s (sources in `FINDER_SOURCES`) that reuse the search mode.
 
-**Action registry:** Actions are registered by name in `core/action-registry.ts`. Keybindings in `core/keymap.ts` map to action names, not functions directly.
+**Messages:** `ContentMessage` is a union; `isContentMessage` validates through a per-type table keyed by message type, so adding a type without a validator is a type error. Content and options send through the typed `sendToBackground`.
+
+**Config:** `parseConfig` drops invalid keymap / siteinfo entries and returns them as issues. The options page refuses to save with issues; content scripts apply the valid part.
 
 **Key handler:** Supports multi-key sequences (e.g. `gg`, `;y`) with a 300ms timeout to resolve ambiguity. Special notation: `<C-d>` for Ctrl+D.
 
 ## Conventions
 
 - Unit tests are co-located: `foo.test.ts` next to `foo.ts` in `src/`
-- E2E tests in `e2e/` using Playwright + `playwright-webextext` on real Firefox
-- Biome: spaces for indentation, double quotes for JS/TS
-- Build copies `src/manifest.json` and `src/icons/` into `dist/` (not bundled by esbuild)
+- E2E tests in `e2e/` using Playwright + `playwright-webextext` on real Firefox (headless)
+- Formatting by Biome (spaces, double quotes); linting by oxlint (`.oxlintrc.json`), which forbids type assertions other than `as const`
+- Build copies `src/manifest.json`, `src/options/index.html` and `src/icons/` into `dist/` (not bundled by esbuild)
 - Node.js version is pinned in `.nvmrc`
