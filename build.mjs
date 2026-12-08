@@ -23,7 +23,7 @@ function buildId() {
 const common = {
   bundle: true,
   sourcemap: true,
-  target: "firefox115",
+  target: "firefox142",
   format: "iife",
   define: {
     __E2E__: String(isE2E),
