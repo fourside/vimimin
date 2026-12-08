@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "lint:ext": "web-ext lint --source-dir dist --warnings-as-errors",
+    "lint:ext": "npm run build && web-ext lint --source-dir dist --warnings-as-errors",
     "dev": "web-ext run --source-dir dist --firefox-profile dev-profile --keep-profile-changes",
     "check": "biome check . && oxlint",
     "format": "biome check --write .",

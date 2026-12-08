@@ -92,8 +92,9 @@ npm install
 npm run build     # Build to dist/
 npm run dev       # Run in Firefox with live reload
 npm test          # Run unit tests (vitest)
-npm run test:e2e  # Run E2E tests (Playwright + Firefox, requires build first)
-npm run check     # Lint and format check (Biome)
+npm run test:e2e  # Run E2E tests (Playwright + Firefox, builds an E2E bundle)
+npm run check     # Format check (Biome) and lint (oxlint)
+npm run lint:ext  # Build and lint the extension package (web-ext)
 npm run typecheck # Type check (src + e2e)
 ```
 
@@ -111,7 +112,7 @@ The signed `.xpi` file will be output to `web-ext-artifacts/`.
 
 ## Requirements
 
-- Firefox 115+
+- Firefox 142+. The extension targets the current Firefox release; the minimum version is raised whenever a newer API or manifest key is needed.
 - Node.js (version pinned in `.nvmrc`)
 
 ## Notes
