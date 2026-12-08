@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { isObject } from "../src/shared/guards.ts";
 
-const PERMISSION_USAGE = {
+const PERMISSION_USAGE: Record<string, RegExp> = {
   tabs: /^browser\.tabs\./,
   storage: /^browser\.storage\./,
   sessions: /^browser\.sessions\./,
@@ -14,7 +15,7 @@ const PERMISSION_USAGE = {
 const PAGE_FACING_DIRS = ["src/content/", "src/ui/"];
 const PREFIX = "vimimin-";
 
-const errors = [];
+const errors: string[] = [];
 
 function sourceFiles() {
   return execFileSync(
@@ -26,7 +27,7 @@ function sourceFiles() {
     .filter((f) => f && !f.endsWith(".test.ts") && !f.endsWith(".d.ts"));
 }
 
-function parse(file) {
+function parse(file: string): ts.SourceFile {
   return ts.createSourceFile(
     file,
     readFileSync(file, "utf8"),
@@ -35,12 +36,12 @@ function parse(file) {
   );
 }
 
-function walk(node, visit) {
+function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   visit(node);
   node.forEachChild((child) => walk(child, visit));
 }
 
-function checkManifest(manifest) {
+function checkManifest(manifest: Record<string, unknown>): void {
   if (manifest.manifest_version !== 3) {
     errors.push("manifest: manifest_version must be 3");
   }
@@ -53,8 +54,8 @@ function checkManifest(manifest) {
   }
 }
 
-function propertyChains(parsed) {
-  const chains = new Set();
+function propertyChains(parsed: ts.SourceFile[]): Set<string> {
+  const chains = new Set<string>();
   for (const sf of parsed) {
     walk(sf, (node) => {
       if (ts.isPropertyAccessExpression(node)) {
@@ -65,17 +66,20 @@ function propertyChains(parsed) {
   return chains;
 }
 
-function checkPermissions(manifest, chains) {
+function checkPermissions(
+  manifest: Record<string, unknown>,
+  chains: Set<string>,
+): void {
   const declared = new Set([
-    ...(manifest.permissions ?? []),
-    ...(manifest.optional_permissions ?? []),
+    ...stringList(manifest.permissions),
+    ...stringList(manifest.optional_permissions),
   ]);
-  const used = (pattern) => [...chains].some((c) => pattern.test(c));
+  const used = (pattern: RegExp) => [...chains].some((c) => pattern.test(c));
   for (const permission of declared) {
     const pattern = PERMISSION_USAGE[permission];
     if (!pattern) {
       errors.push(
-        `permissions: "${permission}" has no usage pattern in scripts/check-extension.mjs`,
+        `permissions: "${permission}" has no usage pattern in scripts/check-extension.ts`,
       );
     } else if (!used(pattern)) {
       errors.push(`permissions: "${permission}" is declared but never used`);
@@ -88,7 +92,7 @@ function checkPermissions(manifest, chains) {
   }
 }
 
-function literalText(node) {
+function literalText(node: ts.Node): string | undefined {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
     return node.text;
   }
@@ -100,8 +104,8 @@ function literalText(node) {
   return undefined;
 }
 
-function constStrings(sf) {
-  const constants = new Map();
+function constStrings(sf: ts.SourceFile): Map<string, string | null> {
+  const constants = new Map<string, string | null>();
   walk(sf, (node) => {
     if (ts.isVariableDeclarationList(node) && node.flags & ts.NodeFlags.Const) {
       for (const decl of node.declarations) {
@@ -124,12 +128,16 @@ function constStrings(sf) {
   return constants;
 }
 
-function checkPageFacingFile(sf) {
+function checkPageFacingFile(sf: ts.SourceFile): void {
   const constants = constStrings(sf);
-  const where = (node) =>
+  const where = (node: ts.Node) =>
     `${sf.fileName}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`;
 
-  const checkName = (node, kind, valueNode) => {
+  const checkName = (
+    node: ts.Node,
+    kind: "id" | "class",
+    valueNode: ts.Expression,
+  ) => {
     const value =
       ts.isStringLiteral(valueNode) ||
       ts.isNoSubstitutionTemplateLiteral(valueNode)
@@ -214,7 +222,16 @@ function checkPageFacingFile(sf) {
   });
 }
 
-const manifest = JSON.parse(readFileSync("src/manifest.json", "utf8"));
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === "string")
+    : [];
+}
+
+const manifest: unknown = JSON.parse(readFileSync("src/manifest.json", "utf8"));
+if (!isObject(manifest)) {
+  throw new Error("src/manifest.json is not an object");
+}
 const sources = sourceFiles().map(parse);
 
 checkManifest(manifest);

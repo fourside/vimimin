@@ -7,7 +7,7 @@ const PORT = 8932;
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const fixturesDir = resolve(__dirname, "fixtures");
 
-const MIME = {
+const MIME: Record<string, string> = {
   ".html": "text/html",
   ".css": "text/css",
   ".js": "application/javascript",

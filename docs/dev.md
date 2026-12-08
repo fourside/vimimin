@@ -5,7 +5,7 @@
 ```bash
 npm run build        # esbuild → dist/ (content.js, background.js, options.js, options.html, manifest, icons)
 npm run dev          # live-reload dev server with web-ext + Firefox
-npm run check        # biome format check + oxlint + scripts/check-extension.mjs
+npm run check        # biome format check + oxlint + scripts/check-extension.ts
 npm run format       # biome format and organize imports (writes files)
 npm run lint         # oxlint only
 npm run lint:ext     # build, then web-ext lint with warnings as errors

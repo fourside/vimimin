@@ -11,7 +11,7 @@
       "src/**",
       "e2e/**",
       "scripts/**",
-      "build.mjs",
+      "build.ts",
       "biome.json",
       "tsconfig.json",
       "knip.json",

@@ -10,7 +10,7 @@ export default defineConfig({
     browserName: "firefox",
   },
   webServer: {
-    command: "node e2e/serve.mjs",
+    command: "node e2e/serve.ts",
     port: 8932,
     reuseExistingServer: !process.env.CI,
   },
