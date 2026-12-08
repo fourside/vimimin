@@ -118,10 +118,12 @@ The signed `.xpi` file will be output to `web-ext-artifacts/`.
 git switch main && git pull
 git switch -c release/vX.Y.Z
 npm version <patch|minor|major> --no-git-tag-version   # bumps package.json, package-lock.json and src/manifest.json
+# in CHANGELOG.md, rename [Unreleased] to [X.Y.Z] - YYYY-MM-DD, add a new empty [Unreleased] and update the links
+node scripts/release-notes.mjs vX.Y.Z                   # prints the release notes; fails on a version or changelog mismatch
 git commit -am "chore: release vX.Y.Z"
 git push -u origin release/vX.Y.Z                       # open a PR and merge it
 git switch main && git pull
-git tag vX.Y.Z && git push origin vX.Y.Z                # runs the Release workflow: CI, AMO signing, GitHub release
+git tag vX.Y.Z && git push origin vX.Y.Z                # runs the Release workflow: version/changelog check, CI, AMO signing, GitHub release with the changelog section
 ```
 
 ## Requirements
