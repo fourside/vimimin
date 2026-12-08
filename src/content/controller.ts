@@ -6,6 +6,7 @@ import {
 } from "../core/actions.js";
 import type { Diag } from "../core/diag/recorder.js";
 import { classifyError } from "../core/diag/sanitize.js";
+import { gateKey } from "../core/key-dispatch.js";
 import { toKeyNotation } from "../core/key-notation.js";
 import { KeyHandler } from "../core/keyhandler.js";
 import type { Keymap } from "../core/keymap.js";
@@ -276,22 +277,35 @@ export function setupController(
         diag.record("input.untrusted", { mode: state.mode });
       }
 
-      if (e.isComposing) {
-        diag.record("input.ignored", { reason: "composing", mode: state.mode });
-        return;
-      }
-
-      if (e.key === "Escape" && e.shiftKey) {
-        suppress(e);
-        setEnabled(!enabled, "shortcut");
-        toggledByShortcut = true;
-        send({ type: "set-enabled", enabled }).catch(() => {});
-        return;
-      }
-
-      if (!enabled) {
-        diag.record("input.ignored", { reason: "disabled", mode: state.mode });
-        return;
+      const gate = gateKey({
+        key: e.key,
+        shiftKey: e.shiftKey,
+        isComposing: e.isComposing,
+        enabled,
+      });
+      switch (gate) {
+        case "composing":
+          diag.record("input.ignored", {
+            reason: "composing",
+            mode: state.mode,
+          });
+          return;
+        case "toggle-enabled":
+          suppress(e);
+          setEnabled(!enabled, "shortcut");
+          toggledByShortcut = true;
+          send({ type: "set-enabled", enabled }).catch(() => {});
+          return;
+        case "disabled":
+          diag.record("input.ignored", {
+            reason: "disabled",
+            mode: state.mode,
+          });
+          return;
+        case "pass":
+          break;
+        default:
+          gate satisfies never;
       }
 
       checkFocus();
@@ -303,48 +317,48 @@ export function setupController(
         transition({ type: "blur-input" });
       }
 
-      if (state.mode === "insert") {
-        if (e.key === "Escape") {
-          transition({ type: "escape" });
-          if (focused instanceof HTMLElement) {
-            focused.blur();
+      switch (state.mode) {
+        case "insert":
+          if (e.key === "Escape") {
+            transition({ type: "escape" });
+            if (focused instanceof HTMLElement) {
+              focused.blur();
+            }
+          } else {
+            diag.record("input.ignored", {
+              reason: "insert",
+              mode: state.mode,
+            });
           }
-        } else {
-          diag.record("input.ignored", { reason: "insert", mode: state.mode });
-        }
-        return;
-      }
-
-      if (state.mode === "hint") {
-        suppress(e);
-        if (e.key === "Escape") {
-          endHintSession();
           return;
-        }
-        const result = state.session.feedKey(e.key);
-        if (result === "complete" || result === "cancel") {
-          transition({ type: "hint-complete" });
-        }
-        return;
-      }
-
-      if (state.mode === "search") {
-        if (e.key === "Escape") {
+        case "hint":
           suppress(e);
-          endSearchSession();
+          if (e.key === "Escape") {
+            endHintSession();
+          } else if (state.session.feedKey(e.key) !== "continue") {
+            transition({ type: "hint-complete" });
+          }
           return;
-        }
-        const reason = searchStuckReason(state.session);
-        if (reason) {
-          diag.record("input.ignored", { reason, mode: state.mode });
-        }
-        return;
-      }
-
-      if (e.key === "Escape" && lastSearch?.highlighted) {
-        suppress(e);
-        lastSearch.clearHighlights();
-        return;
+        case "search":
+          if (e.key === "Escape") {
+            suppress(e);
+            endSearchSession();
+          } else {
+            const reason = searchStuckReason(state.session);
+            if (reason) {
+              diag.record("input.ignored", { reason, mode: state.mode });
+            }
+          }
+          return;
+        case "normal":
+          if (e.key === "Escape" && lastSearch?.highlighted) {
+            suppress(e);
+            lastSearch.clearHighlights();
+            return;
+          }
+          break;
+        default:
+          state satisfies never;
       }
 
       const key = toKeyNotation(e);
