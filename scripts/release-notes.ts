@@ -1,23 +1,29 @@
 import { readFileSync } from "node:fs";
+import { isObject } from "../src/shared/guards.ts";
 
-const tag = process.argv[2];
-const fail = (message) => {
+function fail(message: string): never {
   console.error(`release-notes: ${message}`);
   process.exit(1);
-};
-
-if (!tag) {
-  fail("usage: node scripts/release-notes.mjs vX.Y.Z");
 }
 
-const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-const manifest = JSON.parse(readFileSync("src/manifest.json", "utf8"));
+function versionOf(file: string): string {
+  const json: unknown = JSON.parse(readFileSync(file, "utf8"));
+  if (!isObject(json) || typeof json.version !== "string") {
+    return fail(`${file} has no version`);
+  }
+  return json.version;
+}
+
+const tag =
+  process.argv[2] ?? fail("usage: node scripts/release-notes.ts vX.Y.Z");
+const version = versionOf("package.json");
+const manifestVersion = versionOf("src/manifest.json");
 if (tag !== `v${version}`) {
   fail(`tag ${tag} does not match package.json version ${version}`);
 }
-if (manifest.version !== version) {
+if (manifestVersion !== version) {
   fail(
-    `src/manifest.json version ${manifest.version} does not match ${version}`,
+    `src/manifest.json version ${manifestVersion} does not match ${version}`,
   );
 }
 

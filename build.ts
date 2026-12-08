@@ -4,7 +4,7 @@ import * as esbuild from "esbuild";
 
 const isE2E = process.env.VIMIMIN_E2E === "1";
 
-function buildId() {
+function buildId(): string {
   try {
     const hash = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
       encoding: "utf8",
@@ -29,7 +29,7 @@ const common = {
     __E2E__: String(isE2E),
     __BUILD_ID__: JSON.stringify(buildId()),
   },
-};
+} satisfies esbuild.BuildOptions;
 
 await Promise.all([
   esbuild.build({

@@ -4,19 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
+    "build": "node build.ts",
     "lint:ext": "npm run build && web-ext lint --source-dir dist --warnings-as-errors",
     "dev": "web-ext run --source-dir dist --firefox-profile dev-profile --keep-profile-changes",
-    "check": "biome check . && oxlint && node scripts/check-extension.mjs",
+    "check": "biome check . && oxlint && node scripts/check-extension.ts",
     "format": "biome check --write .",
     "lint": "oxlint",
     "knip": "knip",
     "test": "vitest run",
-    "test:e2e": "VIMIMIN_E2E=1 node build.mjs && npx playwright test",
+    "test:e2e": "VIMIMIN_E2E=1 node build.ts && npx playwright test",
     "test:watch": "vitest --watch",
-    "typecheck": "tsc && tsc -p e2e",
+    "typecheck": "tsc && tsc -p e2e && tsc -p scripts",
     "prepare": "git config core.hooksPath .githooks",
-    "version": "node scripts/sync-manifest-version.mjs"
+    "version": "node scripts/sync-manifest-version.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

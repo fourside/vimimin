@@ -22,7 +22,7 @@ jobs:
       - name: Check tag, versions and changelog
         env:
           TAG: ${{ github.ref_name }}
-        run: node scripts/release-notes.mjs "$TAG" > /dev/null
+        run: node scripts/release-notes.ts "$TAG" > /dev/null
 
       - run: npm ci
 
@@ -86,5 +86,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          node scripts/release-notes.mjs "$TAG" > release-notes.md
+          node scripts/release-notes.ts "$TAG" > release-notes.md
           gh release create "$TAG" web-ext-artifacts/*.xpi --title "$TAG" --notes-file release-notes.md
