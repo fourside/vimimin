@@ -3,24 +3,41 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 
 const PERMISSION_USAGE = {
-  tabs: /\bbrowser\.tabs\./,
-  storage: /\bbrowser\.storage\./,
-  sessions: /\bbrowser\.sessions\./,
-  bookmarks: /\bbrowser\.bookmarks\./,
-  history: /\bbrowser\.history\./,
-  clipboardRead: /\bnavigator\.clipboard\s*\.\s*readText\b/,
+  tabs: /^browser\.tabs\./,
+  storage: /^browser\.storage\./,
+  sessions: /^browser\.sessions\./,
+  bookmarks: /^browser\.bookmarks\./,
+  history: /^browser\.history\./,
+  clipboardRead: /^navigator\.clipboard\.readText$/,
 };
 
 const PAGE_FACING_DIRS = ["src/content/", "src/ui/"];
-const DOM_NAME_PROPERTIES = new Set(["id", "className"]);
 const PREFIX = "vimimin-";
 
 const errors = [];
 
 function sourceFiles() {
-  return execFileSync("git", ["ls-files", "src/*.ts"], { encoding: "utf8" })
+  return execFileSync(
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "src/*.ts"],
+    { encoding: "utf8" },
+  )
     .split("\n")
     .filter((f) => f && !f.endsWith(".test.ts") && !f.endsWith(".d.ts"));
+}
+
+function parse(file) {
+  return ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+}
+
+function walk(node, visit) {
+  visit(node);
+  node.forEachChild((child) => walk(child, visit));
 }
 
 function checkManifest(manifest) {
@@ -36,96 +53,162 @@ function checkManifest(manifest) {
   }
 }
 
-function checkPermissions(manifest, code) {
-  const declared = new Set(manifest.permissions ?? []);
+function propertyChains(parsed) {
+  const chains = new Set();
+  for (const sf of parsed) {
+    walk(sf, (node) => {
+      if (ts.isPropertyAccessExpression(node)) {
+        chains.add(node.getText(sf).replace(/\s+/g, ""));
+      }
+    });
+  }
+  return chains;
+}
+
+function checkPermissions(manifest, chains) {
+  const declared = new Set([
+    ...(manifest.permissions ?? []),
+    ...(manifest.optional_permissions ?? []),
+  ]);
+  const used = (pattern) => [...chains].some((c) => pattern.test(c));
   for (const permission of declared) {
-    const usage = PERMISSION_USAGE[permission];
-    if (!usage) {
+    const pattern = PERMISSION_USAGE[permission];
+    if (!pattern) {
       errors.push(
         `permissions: "${permission}" has no usage pattern in scripts/check-extension.mjs`,
       );
-    } else if (!usage.test(code)) {
+    } else if (!used(pattern)) {
       errors.push(`permissions: "${permission}" is declared but never used`);
     }
   }
-  for (const [permission, usage] of Object.entries(PERMISSION_USAGE)) {
-    if (!declared.has(permission) && usage.test(code)) {
+  for (const [permission, pattern] of Object.entries(PERMISSION_USAGE)) {
+    if (!declared.has(permission) && used(pattern)) {
       errors.push(`permissions: "${permission}" is used but not declared`);
     }
   }
 }
 
-function stringConstants(sf) {
+function literalText(node) {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    return node.text;
+  }
+  if (ts.isTemplateExpression(node)) {
+    return (
+      node.head.text + node.templateSpans.map((s) => s.literal.text).join("")
+    );
+  }
+  return undefined;
+}
+
+function constStrings(sf) {
   const constants = new Map();
-  sf.forEachChild(function visit(node) {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer &&
-      ts.isStringLiteral(node.initializer)
-    ) {
-      constants.set(node.name.text, node.initializer.text);
+  walk(sf, (node) => {
+    if (ts.isVariableDeclarationList(node) && node.flags & ts.NodeFlags.Const) {
+      for (const decl of node.declarations) {
+        if (
+          ts.isIdentifier(decl.name) &&
+          decl.initializer &&
+          (ts.isStringLiteral(decl.initializer) ||
+            ts.isNoSubstitutionTemplateLiteral(decl.initializer))
+        ) {
+          constants.set(decl.name.text, decl.initializer.text);
+        }
+      }
     }
-    node.forEachChild(visit);
   });
   return constants;
 }
 
-function checkPageFacingFile(file, sf) {
-  const constants = stringConstants(sf);
+function checkPageFacingFile(sf) {
+  const constants = constStrings(sf);
   const where = (node) =>
-    `${file}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`;
+    `${sf.fileName}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`;
 
-  sf.forEachChild(function visit(node) {
-    if (
-      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
-      node.text.includes("moz-extension:")
-    ) {
+  const checkName = (node, kind, valueNode) => {
+    const value =
+      ts.isStringLiteral(valueNode) ||
+      ts.isNoSubstitutionTemplateLiteral(valueNode)
+        ? valueNode.text
+        : ts.isIdentifier(valueNode)
+          ? constants.get(valueNode.text)
+          : undefined;
+    if (value === undefined) {
+      errors.push(
+        `${where(node)}: ${kind} must be a string literal or a const string in this file`,
+      );
+      return;
+    }
+    const names = kind === "id" ? [value] : value.split(/\s+/).filter(Boolean);
+    for (const name of names) {
+      if (!name.startsWith(PREFIX)) {
+        errors.push(
+          `${where(node)}: ${kind} "${name}" must start with "${PREFIX}"`,
+        );
+      }
+    }
+  };
+
+  walk(sf, (node) => {
+    if (literalText(node)?.includes("moz-extension:")) {
       errors.push(
         `${where(node)}: page-facing code must not reference moz-extension: URLs`,
       );
     }
     if (
       ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isPropertyAccessExpression(node.left) &&
-      DOM_NAME_PROPERTIES.has(node.left.name.text)
+      (node.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
+        node.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken) &&
+      ts.isPropertyAccessExpression(node.left)
     ) {
-      const value = ts.isStringLiteral(node.right)
-        ? node.right.text
-        : ts.isIdentifier(node.right)
-          ? constants.get(node.right.text)
-          : undefined;
-      if (value === undefined) {
-        errors.push(
-          `${where(node)}: ${node.left.name.text} must be a string literal or a const string`,
-        );
-      } else if (!value.startsWith(PREFIX)) {
-        errors.push(
-          `${where(node)}: ${node.left.name.text} "${value}" must start with "${PREFIX}"`,
-        );
+      const property = node.left.name.text;
+      if (property === "id" || property === "className") {
+        checkName(node, property === "id" ? "id" : "class", node.right);
       }
     }
-    node.forEachChild(visit);
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression)
+    ) {
+      const method = node.expression.name.text;
+      const receiver = node.expression.expression;
+      const [first, ...rest] = node.arguments;
+      if (method === "getURL") {
+        errors.push(
+          `${where(node)}: page-facing code must not build extension URLs with getURL`,
+        );
+      }
+      if (method === "setAttribute" && first && ts.isStringLiteral(first)) {
+        if (first.text === "id" || first.text === "class") {
+          const value = rest[0];
+          if (value) {
+            checkName(node, first.text, value);
+          }
+        }
+      }
+      if (
+        (method === "add" || method === "toggle") &&
+        ts.isPropertyAccessExpression(receiver) &&
+        receiver.name.text === "classList"
+      ) {
+        const classes =
+          method === "add" ? node.arguments : node.arguments.slice(0, 1);
+        for (const arg of classes) {
+          checkName(node, "class", arg);
+        }
+      }
+    }
   });
 }
 
 const manifest = JSON.parse(readFileSync("src/manifest.json", "utf8"));
-const files = sourceFiles();
-const code = files.map((f) => readFileSync(f, "utf8")).join("\n");
+const sources = sourceFiles().map(parse);
 
 checkManifest(manifest);
-checkPermissions(manifest, code);
-for (const file of files.filter((f) =>
-  PAGE_FACING_DIRS.some((d) => f.startsWith(d)),
-)) {
-  const sf = ts.createSourceFile(
-    file,
-    readFileSync(file, "utf8"),
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  checkPageFacingFile(file, sf);
+checkPermissions(manifest, propertyChains(sources));
+for (const sf of sources) {
+  if (PAGE_FACING_DIRS.some((d) => sf.fileName.startsWith(d))) {
+    checkPageFacingFile(sf);
+  }
 }
 
 for (const error of errors) {

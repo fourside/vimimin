@@ -12,12 +12,14 @@ model: sonnet
 以下のFirefox拡張機能のコードをレビューしてください。
 各指摘にはファイルパスと行番号を含め、重要度（高/中/低/情報）を付けてください。
 
-最初に `npm run check` と `npm run lint:ext` を実行し、失敗があればそれを指摘として報告してください。次の項目はこの 2 つで機械的に検査されているため、レビューで改めて確認する必要はありません。
+最初に `npm run check`、`npm run lint:ext`、`npm run typecheck` を実行し、失敗があればそれを指摘として報告してください。次の項目はこれらと E2E テストで検査されているため、レビューで改めて確認する必要はありません。
 
-- `eval` / `new Function` / `innerHTML` などの HTML 文字列挿入 / `wrappedJSObject` / `keyCode`（oxlint）
+- `eval` / `new Function` / `innerHTML`・`document.write`・`parseFromString` などの HTML 文字列パース / `wrappedJSObject` / `keyCode`（oxlint）
 - 型アサーションと非 null アサーション（oxlint）
 - manifest の妥当性、CSP の変更、`web_accessible_resources`、宣言した権限と API 使用の対応（web-ext lint と `scripts/check-extension.mjs`）
-- ページに挿入する要素の id / class が `vimimin-` で始まること、`moz-extension:` URL を参照しないこと（`scripts/check-extension.mjs`）
+- ページに挿入する要素の id / class が `vimimin-` で始まること、`moz-extension:` URL や `getURL` を使わないこと（`scripts/check-extension.mjs`）
+- `browser.runtime.onMessage` のリスナーが Promise か `undefined` を返すこと（`src/types/webextension.d.ts` の型で tsc が検査）
+- IME 変換中のキーで発火しないこと、入力欄（shadow DOM 内を含む）でキーを横取りしないこと（E2E）
 
 以下は判断が必要な観点です。
 
@@ -36,6 +38,9 @@ model: sonnet
 - UI を閉じたときに DOM ノード、イベントリスナー、`<style>` 要素がすべて除去されるか
   - 失敗例: `addEventListener` した関数を保持しておらず `removeEventListener` できない
 - `preventDefault()` が意図したキーだけに効いているか（ブラウザ標準ショートカットを壊していないか）
+- ページ側のイベントハンドラ（`window.onkeydown` など）やプロトタイプを上書きしていないか
+- ユーザー入力や設定値を `new RegExp` に渡すとき、正規表現の特殊文字をエスケープしているか
+  - 失敗例: ブラックリストの `example.co?m` が `example.cm` にもマッチする
 
 ## 3. Background
 

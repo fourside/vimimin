@@ -50,6 +50,19 @@
         "message": "Build DOM with createElement and textContent instead of parsing HTML"
       },
       {
+        "object": "document",
+        "property": "writeln",
+        "message": "Build DOM with createElement and textContent instead of parsing HTML"
+      },
+      {
+        "property": "parseFromString",
+        "message": "Build DOM with createElement and textContent instead of parsing HTML"
+      },
+      {
+        "property": "createContextualFragment",
+        "message": "Build DOM with createElement and textContent instead of parsing HTML"
+      },
+      {
         "property": "wrappedJSObject",
         "message": "Stay in the content script's isolated world"
       },
