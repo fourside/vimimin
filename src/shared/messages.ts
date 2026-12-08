@@ -22,7 +22,8 @@ const optional =
   (v: unknown): boolean =>
     v === undefined || check(v);
 const isNumber = (v: unknown): boolean => typeof v === "number";
-const isPositive = (v: unknown): boolean => typeof v === "number" && v > 0;
+const isPositive = (v: unknown): boolean =>
+  typeof v === "number" && Number.isFinite(v) && v > 0;
 const none = (): boolean => true;
 
 const validators: {
