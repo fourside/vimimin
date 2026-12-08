@@ -7,6 +7,7 @@ import {
   parseSettings,
   SETTINGS_KEY,
 } from "../core/diag/retention.js";
+import { sendToBackground } from "../shared/messages.js";
 
 declare const __BUILD_ID__: string;
 
@@ -84,7 +85,7 @@ export async function setupDiagnostics(): Promise<void> {
   });
 
   el("diag-retro").addEventListener("click", async () => {
-    const res = (await browser.runtime.sendMessage({
+    const res = (await sendToBackground({
       type: "diag-record",
       minutes: Number(minutesInput.value),
     })) as { status?: string } | undefined;

@@ -6,7 +6,7 @@ import { defaultKeymap } from "../core/keymap.js";
 import { defaultSiteinfos } from "../core/siteinfo.js";
 import { formatMarkdownLink } from "../core/yank.js";
 import type { BackgroundResponse } from "../shared/messages.js";
-import { isBackgroundMessage } from "../shared/messages.js";
+import { isBackgroundMessage, sendToBackground } from "../shared/messages.js";
 import { applyLdrize } from "./actions/ldrize.js";
 import { registerPageNavActions } from "./actions/page-nav.js";
 import { registerScrollActions } from "./actions/scroll.js";
@@ -64,7 +64,7 @@ declare const __E2E__: boolean;
       .then((text) => {
         const url = text.trim();
         if (url) {
-          browser.runtime.sendMessage({ type: "tab-open", url });
+          sendToBackground({ type: "tab-open", url });
         }
       })
       .catch(() => {});
@@ -89,7 +89,7 @@ declare const __E2E__: boolean;
     scheme: classifyScheme(location.href),
   });
 
-  browser.runtime.sendMessage({ type: "get-enabled" }).then(
+  sendToBackground({ type: "get-enabled" }).then(
     (response) => {
       if (
         typeof response === "object" &&
@@ -177,14 +177,15 @@ declare const __E2E__: boolean;
           });
       }
       if (event.data?.type === "vimimin-e2e-record") {
-        browser.runtime
-          .sendMessage({ type: "diag-record", minutes: event.data.minutes })
-          .then((result) => {
-            window.postMessage(
-              { type: "vimimin-e2e-record-done", result },
-              window.location.origin,
-            );
-          });
+        sendToBackground({
+          type: "diag-record",
+          minutes: event.data.minutes,
+        }).then((result) => {
+          window.postMessage(
+            { type: "vimimin-e2e-record-done", result },
+            window.location.origin,
+          );
+        });
       }
     });
   }

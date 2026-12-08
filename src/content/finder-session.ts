@@ -1,18 +1,21 @@
 import { fuzzyScore } from "../core/fuzzy.js";
 import {
+  type FinderEntry,
+  sendToBackground,
+  type TabInfo,
+} from "../shared/messages.js";
+import {
   removeFinder,
   showFinder,
   updateFinderList,
 } from "../ui/finder-modal.js";
 
-type FinderItem = { title: string; url: string; id?: number; active?: boolean };
-
-export type FinderSource = {
+export type FinderSource<T extends FinderEntry = FinderEntry> = {
   name: "tab" | "bookmark" | "history";
   placeholder: string;
-  load(): Promise<FinderItem[]>;
-  select(item: FinderItem): void;
-  remove?(item: FinderItem): void;
+  load(): Promise<T[]>;
+  select(item: T): void;
+  remove?(item: T): void;
 };
 
 export type FinderEvents = {
@@ -21,28 +24,31 @@ export type FinderEvents = {
   onLateResponse(): void;
 };
 
-async function list(type: string, key: string): Promise<FinderItem[]> {
-  const res = (await browser.runtime.sendMessage({ type })) as
+async function list<T>(
+  type: "tab-list" | "bookmark-list" | "history-list",
+  key: string,
+): Promise<T[]> {
+  const res = (await sendToBackground({ type })) as
     | Record<string, unknown>
     | undefined;
   const items = res?.[key];
   return Array.isArray(items) ? items : [];
 }
 
-function navigate(item: FinderItem): void {
+function navigate(item: FinderEntry): void {
   location.href = item.url;
 }
 
+const tabSource: FinderSource<TabInfo> = {
+  name: "tab",
+  placeholder: "Search tabs...",
+  load: () => list("tab-list", "tabs"),
+  select: (item) => sendToBackground({ type: "tab-switch", tabId: item.id }),
+  remove: (item) => sendToBackground({ type: "tab-close", tabId: item.id }),
+};
+
 export const FINDER_SOURCES: Record<string, FinderSource> = {
-  "tab-finder": {
-    name: "tab",
-    placeholder: "Search tabs...",
-    load: () => list("tab-list", "tabs"),
-    select: (item) =>
-      browser.runtime.sendMessage({ type: "tab-switch", tabId: item.id }),
-    remove: (item) =>
-      browser.runtime.sendMessage({ type: "tab-close", tabId: item.id }),
-  },
+  "tab-finder": tabSource,
   "bookmark-finder": {
     name: "bookmark",
     placeholder: "Search bookmarks...",
@@ -58,8 +64,8 @@ export const FINDER_SOURCES: Record<string, FinderSource> = {
 };
 
 export class FinderSession {
-  private items: FinderItem[] = [];
-  private filtered: FinderItem[] = [];
+  private items: FinderEntry[] = [];
+  private filtered: FinderEntry[] = [];
   private selectedIndex = 0;
   private closed = false;
   shown = false;
@@ -71,7 +77,7 @@ export class FinderSession {
   ) {}
 
   async start(): Promise<void> {
-    let items: FinderItem[];
+    let items: FinderEntry[];
     try {
       items = await this.source.load();
     } catch (e) {
@@ -135,7 +141,7 @@ export class FinderSession {
     this.destroy();
   }
 
-  private removeSelected(remove: (item: FinderItem) => void): void {
+  private removeSelected(remove: (item: FinderEntry) => void): void {
     const item = this.filtered[this.selectedIndex];
     if (!item) {
       return;

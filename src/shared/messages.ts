@@ -15,61 +15,54 @@ export type ContentMessage =
   | { type: "history-list" }
   | { type: "diag-record"; minutes?: number };
 
-export const CONTENT_MESSAGE_TYPES = [
-  "get-enabled",
-  "set-enabled",
-  "tab-next",
-  "tab-prev",
-  "tab-close",
-  "tab-restore",
-  "tab-first",
-  "tab-last",
-  "tab-list",
-  "tab-switch",
-  "tab-open",
-  "bookmark-list",
-  "bookmark-toggle",
-  "history-list",
-  "diag-record",
-] as const satisfies readonly ContentMessage["type"][];
+type Fields = Record<string, unknown>;
 
-const validTypes: ReadonlySet<string> = new Set(CONTENT_MESSAGE_TYPES);
+const optional =
+  (check: (v: unknown) => boolean) =>
+  (v: unknown): boolean =>
+    v === undefined || check(v);
+const isNumber = (v: unknown): boolean => typeof v === "number";
+const isPositive = (v: unknown): boolean => typeof v === "number" && v > 0;
+const none = (): boolean => true;
+
+const validators: {
+  [T in ContentMessage["type"]]: (m: Fields) => boolean;
+} = {
+  "get-enabled": none,
+  "set-enabled": (m) => typeof m.enabled === "boolean",
+  "tab-next": none,
+  "tab-prev": none,
+  "tab-close": (m) => optional(isNumber)(m.tabId),
+  "tab-restore": none,
+  "tab-first": none,
+  "tab-last": none,
+  "tab-list": none,
+  "tab-switch": (m) => isNumber(m.tabId),
+  "tab-open": (m) => typeof m.url === "string",
+  "bookmark-list": none,
+  "bookmark-toggle": none,
+  "history-list": none,
+  "diag-record": (m) => optional(isPositive)(m.minutes),
+};
+
+export const CONTENT_MESSAGE_TYPES = Object.keys(
+  validators,
+) as ContentMessage["type"][];
 
 export function isContentMessage(value: unknown): value is ContentMessage {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  const obj = value as Record<string, unknown>;
-  if (typeof obj.type !== "string") {
-    return false;
-  }
-  if (!validTypes.has(obj.type)) {
-    return false;
-  }
-  if (obj.type === "tab-switch" && typeof obj.tabId !== "number") {
-    return false;
-  }
-  if (
-    obj.type === "tab-close" &&
-    obj.tabId !== undefined &&
-    typeof obj.tabId !== "number"
-  ) {
-    return false;
-  }
-  if (obj.type === "tab-open" && typeof obj.url !== "string") {
-    return false;
-  }
-  if (obj.type === "set-enabled" && typeof obj.enabled !== "boolean") {
-    return false;
-  }
-  if (
-    obj.type === "diag-record" &&
-    obj.minutes !== undefined &&
-    !(typeof obj.minutes === "number" && obj.minutes > 0)
-  ) {
-    return false;
-  }
-  return true;
+  const m = value as Fields;
+  return (
+    typeof m.type === "string" &&
+    Object.hasOwn(validators, m.type) &&
+    validators[m.type as ContentMessage["type"]](m)
+  );
+}
+
+export function sendToBackground(message: ContentMessage): Promise<unknown> {
+  return browser.runtime.sendMessage(message);
 }
 
 export type BackgroundResponse = {
@@ -94,7 +87,7 @@ export function isBackgroundMessage(
   return obj.type === "set-enabled" && typeof obj.enabled === "boolean";
 }
 
-type TabInfo = {
+export type TabInfo = {
   id: number;
   title: string;
   url: string;
@@ -105,7 +98,7 @@ export type TabListResponse = {
   tabs: TabInfo[];
 };
 
-type FinderEntry = {
+export type FinderEntry = {
   title: string;
   url: string;
 };
