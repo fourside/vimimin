@@ -325,7 +325,10 @@ export function setupController(
               focused.blur();
             }
           } else {
-            diag.record("input.ignored", { reason: "insert", mode: "insert" });
+            diag.record("input.ignored", {
+              reason: "insert",
+              mode: state.mode,
+            });
           }
           return;
         case "hint":
@@ -340,12 +343,10 @@ export function setupController(
           if (e.key === "Escape") {
             suppress(e);
             endSearchSession();
-            return;
-          }
-          {
+          } else {
             const reason = searchStuckReason(state.session);
             if (reason) {
-              diag.record("input.ignored", { reason, mode: "search" });
+              diag.record("input.ignored", { reason, mode: state.mode });
             }
           }
           return;

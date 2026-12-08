@@ -48,6 +48,12 @@ describe("gateKey", () => {
       press("Escape", { enabled: false }),
       "disabled",
     ],
+    ["Shift with another key passes", press("J", { shiftKey: true }), "pass"],
+    [
+      "Shift with another key is ignored while disabled",
+      press("J", { shiftKey: true, enabled: false }),
+      "disabled",
+    ],
     ["other keys pass while enabled", press("j"), "pass"],
     ["plain Escape passes while enabled", press("Escape"), "pass"],
   ] as const)("%s", (_, input, expected) => {
