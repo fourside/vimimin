@@ -31,7 +31,9 @@ export class EventRing {
       return;
     }
     this.events.push(ev);
-    if (shouldPin(ev)) this.pin(ev);
+    if (shouldPin(ev)) {
+      this.pin(ev);
+    }
     if (this.events.length > this.limits.maxEvents) {
       this.events.shift();
       this.evicted++;
@@ -41,7 +43,9 @@ export class EventRing {
   private pin(ev: DiagEvent): void {
     this.pinned.push(ev);
     const max = this.limits.maxPinned;
-    if (this.pinned.length > max) this.pinned.splice(max / 2, 1);
+    if (this.pinned.length > max) {
+      this.pinned.splice(max / 2, 1);
+    }
   }
 
   getEvents(): readonly DiagEvent[] {

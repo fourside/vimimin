@@ -59,7 +59,9 @@ export function showFinder(
   placeholder: string,
   callbacks: FinderCallbacks,
 ): void {
-  if (document.getElementById(CONTAINER_ID)) return;
+  if (document.getElementById(CONTAINER_ID)) {
+    return;
+  }
 
   const container = document.createElement("div");
   container.id = CONTAINER_ID;
@@ -80,7 +82,9 @@ export function showFinder(
   });
 
   input.addEventListener("keydown", (e) => {
-    if (e.isComposing) return;
+    if (e.isComposing) {
+      return;
+    }
     switch (e.key) {
       case "Enter":
         e.preventDefault();
@@ -118,14 +122,20 @@ export function updateFinderList(
   selectedIndex: number,
 ): void {
   const container = document.getElementById(CONTAINER_ID);
-  if (!container) return;
+  if (!container) {
+    return;
+  }
   const list = container.querySelector("ul");
-  if (!list) return;
+  if (!list) {
+    return;
+  }
 
   list.replaceChildren();
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    if (!item) continue;
+    if (!item) {
+      continue;
+    }
     const li = document.createElement("li");
     li.style.cssText = [
       "padding: 6px 12px",

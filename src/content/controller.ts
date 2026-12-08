@@ -72,7 +72,9 @@ export function setupController(
 
   function startHintSession(actionName: string): void {
     const actionType = parseHintActionType(actionName);
-    if (!actionType) return;
+    if (!actionType) {
+      return;
+    }
     hintSession = new HintSession(actionType);
     diag.record("command", {
       action: actionName,
@@ -122,15 +124,21 @@ export function setupController(
   }
 
   function searchStuckReason(): string | null {
-    if (!searchSession && !finderSession) return "search-no-session";
-    if (finderSession && !finderSession.shown) return "search-loading";
+    if (!searchSession && !finderSession) {
+      return "search-no-session";
+    }
+    if (finderSession && !finderSession.shown) {
+      return "search-loading";
+    }
     if (
       !isUiPresent("vimimin-search-bar") &&
       !isUiPresent("vimimin-tab-finder")
     ) {
       return "search-no-ui";
     }
-    if (describeFocus().kind !== "vimimin-ui") return "search-unfocused";
+    if (describeFocus().kind !== "vimimin-ui") {
+      return "search-unfocused";
+    }
     return null;
   }
 
@@ -173,8 +181,11 @@ export function setupController(
         startSearchSession();
         diag.record("command", { action: actionName, effect: "shown" });
       } else if (actionName === "search-next" || actionName === "search-prev") {
-        if (actionName === "search-next") lastSearch?.next();
-        else lastSearch?.prev();
+        if (actionName === "search-next") {
+          lastSearch?.next();
+        } else {
+          lastSearch?.prev();
+        }
         diag.record("command", {
           action: actionName,
           effect: lastSearch ? "unknown" : "none",
@@ -226,7 +237,9 @@ export function setupController(
         lastHref = location.href;
         diag.record("page.lifecycle", { kind: "spa-nav", mode });
       }
-      if (!e.isTrusted) diag.record("input.untrusted", { mode });
+      if (!e.isTrusted) {
+        diag.record("input.untrusted", { mode });
+      }
 
       if (e.isComposing) {
         diag.record("input.ignored", { reason: "composing", mode });
@@ -237,8 +250,12 @@ export function setupController(
         suppress(e);
         enabled = !enabled;
         diag.record("enabled.changed", { enabled, source: "shortcut" });
-        if (mode === "hint") endHintSession();
-        if (mode === "search") endSearchSessions();
+        if (mode === "hint") {
+          endHintSession();
+        }
+        if (mode === "search") {
+          endSearchSessions();
+        }
         handler.reset();
         toggledByShortcut = true;
         send({ type: "set-enabled", enabled }).catch(() => {});
@@ -296,7 +313,9 @@ export function setupController(
           return;
         }
         const reason = searchStuckReason();
-        if (reason) diag.record("input.ignored", { reason, mode });
+        if (reason) {
+          diag.record("input.ignored", { reason, mode });
+        }
         return;
       }
 
@@ -307,7 +326,9 @@ export function setupController(
       }
 
       const key = toKeyNotation(e);
-      if (key === null) return;
+      if (key === null) {
+        return;
+      }
       const pendingBefore = handler.pendingLength;
       const actionName = handler.feed(key, mode);
       if (actionName) {
@@ -321,7 +342,9 @@ export function setupController(
   );
 
   document.addEventListener("focusin", (e) => {
-    if (e.isTrusted) checkFocus();
+    if (e.isTrusted) {
+      checkFocus();
+    }
     if (isEditable(deepActiveElement())) {
       if (mode === "hint") {
         endHintSession();
@@ -332,11 +355,15 @@ export function setupController(
   });
 
   document.addEventListener("focusout", () => {
-    if (mode === "insert") transition("blur-input");
+    if (mode === "insert") {
+      transition("blur-input");
+    }
   });
 
   window.addEventListener("blur", (e) => {
-    if (e.isTrusted) checkFocus();
+    if (e.isTrusted) {
+      checkFocus();
+    }
   });
 
   for (const kind of ["pageshow", "pagehide"] as const) {
@@ -357,7 +384,9 @@ export function setupController(
 
   return {
     setEnabled(value: boolean, source: "init" | "toolbar") {
-      if (source === "init" && toggledByShortcut) return;
+      if (source === "init" && toggledByShortcut) {
+        return;
+      }
       enabled = value;
       diag.record("enabled.changed", { enabled, source });
     },

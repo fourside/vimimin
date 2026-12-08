@@ -120,20 +120,26 @@ export class FinderSession {
 
   private move(delta: number): void {
     const n = this.filtered.length;
-    if (n === 0) return;
+    if (n === 0) {
+      return;
+    }
     this.selectedIndex = (this.selectedIndex + delta + n) % n;
     this.render();
   }
 
   private select(): void {
     const item = this.filtered[this.selectedIndex];
-    if (item) this.source.select(item);
+    if (item) {
+      this.source.select(item);
+    }
     this.destroy();
   }
 
   private removeSelected(remove: (item: FinderItem) => void): void {
     const item = this.filtered[this.selectedIndex];
-    if (!item) return;
+    if (!item) {
+      return;
+    }
     remove(item);
     this.items = this.items.filter((i) => i !== item);
     this.filtered = this.filtered.filter((i) => i !== item);
@@ -149,7 +155,9 @@ export class FinderSession {
   }
 
   destroy(): void {
-    if (this.closed) return;
+    if (this.closed) {
+      return;
+    }
     this.closed = true;
     removeFinder();
     this.onClose();

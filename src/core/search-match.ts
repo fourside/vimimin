@@ -4,7 +4,9 @@ type MatchRange = {
 };
 
 export function findMatches(query: string, text: string): MatchRange[] {
-  if (query === "") return [];
+  if (query === "") {
+    return [];
+  }
 
   const lowerQuery = query.toLowerCase();
   const lowerText = text.toLowerCase();
@@ -13,7 +15,9 @@ export function findMatches(query: string, text: string): MatchRange[] {
 
   while (pos <= lowerText.length - lowerQuery.length) {
     const index = lowerText.indexOf(lowerQuery, pos);
-    if (index === -1) break;
+    if (index === -1) {
+      break;
+    }
     ranges.push({ start: index, length: query.length });
     pos = index + 1;
   }

@@ -110,7 +110,9 @@ declare const __E2E__: boolean;
   );
 
   browser.runtime.onMessage.addListener((message) => {
-    if (!isBackgroundMessage(message)) return undefined;
+    if (!isBackgroundMessage(message)) {
+      return undefined;
+    }
     if (message.type === "diag-snapshot") {
       return Promise.resolve({
         state: controller.getSnapshot(),
@@ -125,7 +127,9 @@ declare const __E2E__: boolean;
   const flush = () => void diag.flush();
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") flush();
+    if (document.visibilityState === "hidden") {
+      flush();
+    }
   });
 
   browser.storage.onChanged.addListener((changes, area) => {
@@ -141,7 +145,9 @@ declare const __E2E__: boolean;
   if (__E2E__) {
     document.documentElement.dataset.vimiminLoaded = "true";
     window.addEventListener("message", (event) => {
-      if (event.origin !== window.location.origin) return;
+      if (event.origin !== window.location.origin) {
+        return;
+      }
       if (event.data?.type === "vimimin-e2e-set-storage") {
         const items: Record<string, unknown> = event.data.items ?? {
           userConfig: event.data.config,
@@ -160,7 +166,9 @@ declare const __E2E__: boolean;
           .then((all) => {
             const data: Record<string, unknown> = {};
             for (const [k, v] of Object.entries(all)) {
-              if (k.startsWith("diag")) data[k] = v;
+              if (k.startsWith("diag")) {
+                data[k] = v;
+              }
             }
             window.postMessage(
               { type: "vimimin-e2e-diag", data, inst: diag.key },

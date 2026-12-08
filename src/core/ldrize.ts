@@ -1,7 +1,9 @@
 type Rect = { readonly top: number; readonly height: number };
 
 function offsetToRest(rect: Rect, viewportHeight: number): number {
-  if (rect.height >= viewportHeight) return rect.top;
+  if (rect.height >= viewportHeight) {
+    return rect.top;
+  }
   return rect.top - (viewportHeight - rect.height) / 2;
 }
 
@@ -17,7 +19,9 @@ export function findItemScroll(
   }
   for (let i = offsets.length - 1; i >= 0; i--) {
     const o = offsets[i];
-    if (o !== undefined && o < -threshold) return o;
+    if (o !== undefined && o < -threshold) {
+      return o;
+    }
   }
   return undefined;
 }

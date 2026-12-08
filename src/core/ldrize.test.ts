@@ -30,7 +30,9 @@ function walk(
       5,
       direction,
     );
-    if (delta === undefined) break;
+    if (delta === undefined) {
+      break;
+    }
     scrollY += delta;
     visited.push(
       rectsAt(items, scrollY).findIndex(

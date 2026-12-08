@@ -11,17 +11,23 @@ function findPageLink(direction: Direction): string | undefined {
   const link = document.querySelector<HTMLLinkElement>(
     `link[rel="${direction}"]`,
   );
-  if (link?.href) return link.href;
+  if (link?.href) {
+    return link.href;
+  }
 
   const anchor = document.querySelector<HTMLAnchorElement>(
     `a[rel="${direction}"]`,
   );
-  if (anchor?.href) return anchor.href;
+  if (anchor?.href) {
+    return anchor.href;
+  }
 
   const anchors = document.querySelectorAll<HTMLAnchorElement>("a[href]");
   for (const a of anchors) {
     const text = a.textContent?.trim() ?? "";
-    if (textPattern.test(text)) return a.href;
+    if (textPattern.test(text)) {
+      return a.href;
+    }
   }
 
   return undefined;
@@ -30,10 +36,14 @@ function findPageLink(direction: Direction): string | undefined {
 export function registerPageNavActions(registry: ActionRegistry): void {
   registry.register("next-page", () => {
     const url = findPageLink("next");
-    if (url) location.href = url;
+    if (url) {
+      location.href = url;
+    }
   });
   registry.register("prev-page", () => {
     const url = findPageLink("prev");
-    if (url) location.href = url;
+    if (url) {
+      location.href = url;
+    }
   });
 }

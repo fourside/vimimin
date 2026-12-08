@@ -173,15 +173,21 @@ export function sanitizeFields(
   const out: Record<string, FieldValue> = {};
   for (const [name, value] of Object.entries(raw)) {
     const fieldSpec = spec[name];
-    if (fieldSpec === undefined || value === undefined) continue;
+    if (fieldSpec === undefined || value === undefined) {
+      continue;
+    }
     if (fieldSpec === "num") {
       if (typeof value === "number" && Number.isFinite(value)) {
         out[name] = Math.round(value);
       }
     } else if (fieldSpec === "bool") {
-      if (typeof value === "boolean") out[name] = value;
+      if (typeof value === "boolean") {
+        out[name] = value;
+      }
     } else if (fieldSpec === "stack") {
-      if (typeof value === "string") out[name] = sanitizeStack(value);
+      if (typeof value === "string") {
+        out[name] = sanitizeStack(value);
+      }
     } else {
       out[name] =
         typeof value === "string" && fieldSpec.includes(value)

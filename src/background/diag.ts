@@ -46,7 +46,9 @@ browser.storage.onChanged.addListener((changes, area) => {
 
 async function prune(): Promise<void> {
   const remove = selectKeysToPrune(await browser.storage.local.get(null));
-  if (remove.length > 0) await browser.storage.local.remove(remove);
+  if (remove.length > 0) {
+    await browser.storage.local.remove(remove);
+  }
 }
 
 void settingsLoaded.then(prune).catch(() => {});
@@ -73,7 +75,9 @@ async function snapshotContent(
     ])) as { state?: unknown; log?: StoredLog };
     return { status: "ok", state: res?.state, log: res?.log };
   } catch (e) {
-    if (e === "timeout") return { status: "timeout" };
+    if (e === "timeout") {
+      return { status: "timeout" };
+    }
     const { errCode } = classifyError(e);
     return { status: errCode === "no-receiver" ? errCode : "error" };
   }
@@ -84,7 +88,9 @@ async function hostPermission(
 ): Promise<boolean | null> {
   try {
     const { protocol, origin } = new URL(url ?? "");
-    if (protocol !== "http:" && protocol !== "https:") return null;
+    if (protocol !== "http:" && protocol !== "https:") {
+      return null;
+    }
     return await browser.permissions.contains({ origins: [`${origin}/*`] });
   } catch {
     return null;
@@ -116,12 +122,16 @@ async function recordIncidentNow(
   minutes = DEFAULT_WINDOW_MIN,
 ): Promise<Status> {
   await settingsLoaded;
-  if (!bgDiag.isEnabled()) return "disabled";
+  if (!bgDiag.isEnabled()) {
+    return "disabled";
+  }
   const tab =
     tabId === undefined
       ? undefined
       : await browser.tabs.get(tabId).catch(() => undefined);
-  if (tab?.incognito) return "private";
+  if (tab?.incognito) {
+    return "private";
+  }
 
   const now = Date.now();
   const { log, ...snapshot } =
@@ -196,6 +206,8 @@ export async function recordIncident(
       return "error" as const;
     },
   );
-  if (tabId !== undefined) await showBadge(tabId, status).catch(() => {});
+  if (tabId !== undefined) {
+    await showBadge(tabId, status).catch(() => {});
+  }
   return { status };
 }

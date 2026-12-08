@@ -11,12 +11,16 @@ export function mergeKeymap(
   base: Keymap,
   overrides: UserConfig["keymap"],
 ): Keymap {
-  if (!overrides) return base;
+  if (!overrides) {
+    return base;
+  }
 
   const result = { ...base };
   for (const mode of Object.keys(overrides) as Mode[]) {
     const modeOverrides = overrides[mode];
-    if (!modeOverrides) continue;
+    if (!modeOverrides) {
+      continue;
+    }
     const merged: KeyBindings = { ...base[mode] };
     for (const [key, action] of Object.entries(modeOverrides)) {
       if (action === "") {
@@ -34,7 +38,9 @@ export function mergeSiteinfos(
   builtins: readonly Siteinfo[],
   user: Siteinfo[] | undefined,
 ): readonly Siteinfo[] {
-  if (!user || user.length === 0) return builtins;
+  if (!user || user.length === 0) {
+    return builtins;
+  }
 
   const userPatterns = new Set(user.map((s) => s.pattern));
   const filtered = builtins.filter((s) => !userPatterns.has(s.pattern));

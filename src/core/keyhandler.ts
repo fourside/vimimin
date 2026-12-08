@@ -38,7 +38,9 @@ export class KeyHandler {
     this.timerId = setTimeout(() => {
       const action = this.keymap[mode][this.buffer.join(" ")];
       this.buffer = [];
-      if (action) this.onTimeout(action);
+      if (action) {
+        this.onTimeout(action);
+      }
     }, this.sequenceTimeout);
   }
 

@@ -36,18 +36,29 @@ export const CONTENT_MESSAGE_TYPES = [
 const validTypes: ReadonlySet<string> = new Set(CONTENT_MESSAGE_TYPES);
 
 export function isContentMessage(value: unknown): value is ContentMessage {
-  if (typeof value !== "object" || value === null) return false;
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
   const obj = value as Record<string, unknown>;
-  if (typeof obj.type !== "string") return false;
-  if (!validTypes.has(obj.type)) return false;
-  if (obj.type === "tab-switch" && typeof obj.tabId !== "number") return false;
+  if (typeof obj.type !== "string") {
+    return false;
+  }
+  if (!validTypes.has(obj.type)) {
+    return false;
+  }
+  if (obj.type === "tab-switch" && typeof obj.tabId !== "number") {
+    return false;
+  }
   if (
     obj.type === "tab-close" &&
     obj.tabId !== undefined &&
     typeof obj.tabId !== "number"
-  )
+  ) {
     return false;
-  if (obj.type === "tab-open" && typeof obj.url !== "string") return false;
+  }
+  if (obj.type === "tab-open" && typeof obj.url !== "string") {
+    return false;
+  }
   if (obj.type === "set-enabled" && typeof obj.enabled !== "boolean") {
     return false;
   }
@@ -73,9 +84,13 @@ type BackgroundMessage =
 export function isBackgroundMessage(
   value: unknown,
 ): value is BackgroundMessage {
-  if (typeof value !== "object" || value === null) return false;
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
   const obj = value as Record<string, unknown>;
-  if (obj.type === "diag-snapshot") return true;
+  if (obj.type === "diag-snapshot") {
+    return true;
+  }
   return obj.type === "set-enabled" && typeof obj.enabled === "boolean";
 }
 

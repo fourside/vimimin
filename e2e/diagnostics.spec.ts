@@ -142,7 +142,9 @@ test.describe("diagnostics", () => {
     await page.evaluate(() =>
       document.getElementById("vimimin-tab-finder")?.remove(),
     );
-    for (let i = 0; i < 5; i++) await page.keyboard.press("j");
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press("j");
+    }
 
     await page.keyboard.press("Escape");
     await page.keyboard.press("j");

@@ -9,7 +9,9 @@ function setup(fail = false) {
     meta: { inst: "abcd" },
     storage: {
       async set(items) {
-        if (fail) throw new Error("QuotaExceededError");
+        if (fail) {
+          throw new Error("QuotaExceededError");
+        }
         writes.push(items["diag:c:abcd"] as StoredLog);
       },
     },

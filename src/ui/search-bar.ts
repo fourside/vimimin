@@ -36,7 +36,9 @@ type SearchBarCallbacks = {
 };
 
 export function showSearchBar(callbacks: SearchBarCallbacks): void {
-  if (document.getElementById(CONTAINER_ID)) return;
+  if (document.getElementById(CONTAINER_ID)) {
+    return;
+  }
 
   const container = document.createElement("div");
   container.id = CONTAINER_ID;
@@ -60,7 +62,9 @@ export function showSearchBar(callbacks: SearchBarCallbacks): void {
   });
 
   input.addEventListener("keydown", (e) => {
-    if (e.isComposing) return;
+    if (e.isComposing) {
+      return;
+    }
     if (e.key === "Enter" && e.shiftKey) {
       e.preventDefault();
       callbacks.onPrev();
@@ -77,7 +81,9 @@ export function showSearchBar(callbacks: SearchBarCallbacks): void {
 
 export function updateSearchCount(current: number, total: number): void {
   const container = document.getElementById(CONTAINER_ID);
-  if (!container) return;
+  if (!container) {
+    return;
+  }
   const counter = container.querySelector("span:last-child");
   if (counter) {
     counter.textContent = total > 0 ? `${current}/${total}` : "";

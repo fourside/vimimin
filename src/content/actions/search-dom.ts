@@ -4,7 +4,9 @@ const HIGHLIGHT_CLASS = "vimimin-search-highlight";
 const CURRENT_CLASS = "vimimin-search-current";
 
 function injectStyles(): void {
-  if (document.getElementById("vimimin-search-style")) return;
+  if (document.getElementById("vimimin-search-style")) {
+    return;
+  }
   const style = document.createElement("style");
   style.id = "vimimin-search-style";
   style.textContent = [
@@ -38,7 +40,9 @@ export class SearchHighlighter {
 
   highlight(query: string): number {
     this.clear();
-    if (query === "") return 0;
+    if (query === "") {
+      return 0;
+    }
 
     injectStyles();
     const textNodes = collectTextNodes();
@@ -46,16 +50,22 @@ export class SearchHighlighter {
     for (const textNode of textNodes) {
       const text = textNode.nodeValue ?? "";
       const matches = findMatches(query, text);
-      if (matches.length === 0) continue;
+      if (matches.length === 0) {
+        continue;
+      }
 
       const parent = textNode.parentNode;
-      if (!parent) continue;
+      if (!parent) {
+        continue;
+      }
 
       const fragment = document.createDocumentFragment();
       let lastEnd = 0;
 
       for (const match of matches) {
-        if (match.start < lastEnd) continue;
+        if (match.start < lastEnd) {
+          continue;
+        }
         if (match.start > lastEnd) {
           fragment.appendChild(
             document.createTextNode(text.slice(lastEnd, match.start)),
@@ -97,7 +107,9 @@ export class SearchHighlighter {
   clear(): void {
     for (const mark of this.marks) {
       const parent = mark.parentNode;
-      if (!parent) continue;
+      if (!parent) {
+        continue;
+      }
       const text = document.createTextNode(mark.textContent ?? "");
       parent.replaceChild(text, mark);
       parent.normalize();

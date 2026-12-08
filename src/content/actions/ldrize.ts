@@ -11,7 +11,9 @@ export function applyLdrize(
   siteinfos?: readonly Siteinfo[],
 ): void {
   const siteinfo = findSiteinfo(window.location.href, siteinfos);
-  if (!siteinfo) return;
+  if (!siteinfo) {
+    return;
+  }
 
   const { selector } = siteinfo;
   let cachedElements: NodeListOf<Element> | undefined;

@@ -14,9 +14,15 @@ const TEXT_INPUT_TYPES = new Set([
 ]);
 
 export function isEditable(el: Element | null): boolean {
-  if (!(el instanceof HTMLElement)) return false;
-  if (el instanceof HTMLTextAreaElement) return true;
-  if (el instanceof HTMLInputElement) return TEXT_INPUT_TYPES.has(el.type);
+  if (!(el instanceof HTMLElement)) {
+    return false;
+  }
+  if (el instanceof HTMLTextAreaElement) {
+    return true;
+  }
+  if (el instanceof HTMLInputElement) {
+    return TEXT_INPUT_TYPES.has(el.type);
+  }
   return el.isContentEditable;
 }
 
@@ -29,7 +35,9 @@ export function deepActiveElement(): Element | null {
   let el = document.activeElement;
   while (el) {
     const inner = shadowRootOf(el)?.activeElement;
-    if (!inner) break;
+    if (!inner) {
+      break;
+    }
     el = inner;
   }
   return el;
