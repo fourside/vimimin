@@ -134,6 +134,9 @@ declare const __E2E__: boolean;
             );
           });
       }
+      if (event.data?.type === "vimimin-e2e-toolbar-disable") {
+        controller.setEnabled(false, "toolbar");
+      }
       if (event.data?.type === "vimimin-e2e-record") {
         sendToBackground({
           type: "diag-record",

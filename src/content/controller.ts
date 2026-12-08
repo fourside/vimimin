@@ -225,6 +225,19 @@ export function setupController(
     }
   }
 
+  function setEnabled(
+    value: boolean,
+    source: "init" | "toolbar" | "shortcut",
+  ): void {
+    enabled = value;
+    diag.record("enabled.changed", { enabled, source });
+    if (!enabled) {
+      endHintSession();
+      endSearchSession();
+      handler.reset();
+    }
+  }
+
   const consumedKeys = new Set<string>();
 
   function suppress(e: KeyboardEvent): void {
@@ -263,11 +276,7 @@ export function setupController(
 
       if (e.key === "Escape" && e.shiftKey) {
         suppress(e);
-        enabled = !enabled;
-        diag.record("enabled.changed", { enabled, source: "shortcut" });
-        endHintSession();
-        endSearchSession();
-        handler.reset();
+        setEnabled(!enabled, "shortcut");
         toggledByShortcut = true;
         send({ type: "set-enabled", enabled }).catch(() => {});
         return;
@@ -396,8 +405,7 @@ export function setupController(
       if (source === "init" && toggledByShortcut) {
         return;
       }
-      enabled = value;
-      diag.record("enabled.changed", { enabled, source });
+      setEnabled(value, source);
     },
     getSnapshot() {
       return {
