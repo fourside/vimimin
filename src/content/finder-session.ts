@@ -1,7 +1,10 @@
 import type { FinderName } from "../core/actions.js";
 import { fuzzyScore } from "../core/fuzzy.js";
+import { isObject } from "../shared/guards.js";
 import {
   type FinderEntry,
+  isFinderEntry,
+  isTabInfo,
   sendToBackground,
   type TabInfo,
 } from "../shared/messages.js";
@@ -28,12 +31,11 @@ export type FinderEvents = {
 async function list<T>(
   type: "tab-list" | "bookmark-list" | "history-list",
   key: string,
+  isItem: (value: unknown) => value is T,
 ): Promise<T[]> {
-  const res = (await sendToBackground({ type })) as
-    | Record<string, unknown>
-    | undefined;
-  const items = res?.[key];
-  return Array.isArray(items) ? items : [];
+  const res = await sendToBackground({ type });
+  const items = isObject(res) ? res[key] : undefined;
+  return Array.isArray(items) ? items.filter(isItem) : [];
 }
 
 function navigate(item: FinderEntry): void {
@@ -43,7 +45,7 @@ function navigate(item: FinderEntry): void {
 const tabSource: FinderSource<TabInfo> = {
   name: "tab",
   placeholder: "Search tabs...",
-  load: () => list("tab-list", "tabs"),
+  load: () => list("tab-list", "tabs", isTabInfo),
   select: (item) => sendToBackground({ type: "tab-switch", tabId: item.id }),
   remove: (item) => sendToBackground({ type: "tab-close", tabId: item.id }),
 };
@@ -53,13 +55,13 @@ export const FINDER_SOURCES: Record<FinderName, FinderSource> = {
   bookmark: {
     name: "bookmark",
     placeholder: "Search bookmarks...",
-    load: () => list("bookmark-list", "bookmarks"),
+    load: () => list("bookmark-list", "bookmarks", isFinderEntry),
     select: navigate,
   },
   history: {
     name: "history",
     placeholder: "Search history...",
-    load: () => list("history-list", "history"),
+    load: () => list("history-list", "history", isFinderEntry),
     select: navigate,
   },
 };

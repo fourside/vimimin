@@ -1,3 +1,4 @@
+import { isObject } from "../shared/guards.js";
 import { type ActionName, isActionName } from "./actions.js";
 import type { KeyBindings, Keymap } from "./keymap.js";
 import type { Siteinfo } from "./siteinfo.js";
@@ -37,12 +38,6 @@ export function mergeSiteinfos(
   const userPatterns = new Set(user.map((s) => s.pattern));
   const filtered = builtins.filter((s) => !userPatterns.has(s.pattern));
   return [...filtered, ...user];
-}
-
-type Fields = Record<string, unknown>;
-
-function isObject(value: unknown): value is Fields {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function parseBindings(

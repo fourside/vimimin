@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DiagRecorder, type StoredLog } from "./recorder.js";
+import { DiagRecorder, isStoredLog, type StoredLog } from "./recorder.js";
 
 function setup(fail = false) {
   const writes: StoredLog[] = [];
@@ -12,7 +12,10 @@ function setup(fail = false) {
         if (fail) {
           throw new Error("QuotaExceededError");
         }
-        writes.push(items["diag:c:abcd"] as StoredLog);
+        const log = items["diag:c:abcd"];
+        if (isStoredLog(log)) {
+          writes.push(log);
+        }
       },
     },
   });

@@ -21,12 +21,12 @@ function collectTextNodes(): Text[] {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let node: Node | null = walker.nextNode();
   while (node) {
-    if (node.nodeValue && node.nodeValue.trim() !== "") {
+    if (node instanceof Text && node.nodeValue?.trim()) {
       const el = node.parentElement;
       if (el?.checkVisibility({ checkVisibilityCSS: true })) {
         const rect = el.getBoundingClientRect();
         if (rect.width > 1 && rect.height > 1) {
-          nodes.push(node as Text);
+          nodes.push(node);
         }
       }
     }

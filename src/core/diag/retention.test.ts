@@ -64,10 +64,7 @@ describe("selectKeysToPrune", () => {
 
 describe("buildExport", () => {
   it("wraps incidents with format, version and a notice", () => {
-    const out = buildExport([], { version: "1.0.0", buildId: "abc" }, 42) as {
-      format: string;
-      notice: string;
-    };
+    const out = buildExport([], { version: "1.0.0", buildId: "abc" }, 42);
     expect(out).toMatchObject({
       format: "vimimin-diagnostics",
       exportedAt: 42,

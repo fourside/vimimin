@@ -73,17 +73,9 @@ test.describe("insert mode detection", () => {
   test("typing in a closed shadow DOM input is not intercepted", async ({
     page,
   }) => {
-    await page.evaluate(() =>
-      (
-        window as unknown as { __closedInput: HTMLInputElement }
-      ).__closedInput.focus(),
-    );
+    await page.evaluate(() => window.__closedInput.focus());
     await page.keyboard.type("jk");
-    const value = await page.evaluate(
-      () =>
-        (window as unknown as { __closedInput: HTMLInputElement }).__closedInput
-          .value,
-    );
+    const value = await page.evaluate(() => window.__closedInput.value);
     expect(value).toBe("jk");
     expect(await scrollY(page)).toBe(0);
   });
@@ -137,9 +129,7 @@ test.describe("modifier keys", () => {
         });
       });
       await page.keyboard.press(combo);
-      const prevented = await page.evaluate(
-        () => (window as unknown as { __prevented: boolean[] }).__prevented,
-      );
+      const prevented = await page.evaluate(() => window.__prevented);
       expect(prevented).toEqual([false]);
       expect(await scrollY(page)).toBe(0);
     });

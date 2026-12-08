@@ -86,9 +86,7 @@ test.describe("scroll and mode tests", () => {
 
     await Promise.all([page.waitForEvent("load"), page.keyboard.press("r")]);
 
-    const marker = await page.evaluate(
-      () => (window as unknown as { __reloadMarker?: boolean }).__reloadMarker,
-    );
+    const marker = await page.evaluate(() => window.__reloadMarker);
     expect(marker).toBeUndefined();
   });
 
@@ -103,9 +101,7 @@ test.describe("scroll and mode tests", () => {
 
     await page.keyboard.press("j");
 
-    const receivedKeys = await page.evaluate(
-      () => (window as unknown as { __receivedKeys: string[] }).__receivedKeys,
-    );
+    const receivedKeys = await page.evaluate(() => window.__receivedKeys);
     expect(receivedKeys).not.toContain("j");
   });
 });

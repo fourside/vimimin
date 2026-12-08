@@ -8,7 +8,11 @@
   "rules": {
     "eslint/curly": "error",
     "typescript/no-non-null-assertion": "error",
-    "eslint/no-underscore-dangle": "off"
+    "eslint/no-underscore-dangle": "off",
+    "typescript/consistent-type-assertions": [
+      "error",
+      { "assertionStyle": "never" }
+    ]
   },
   "ignorePatterns": ["dist/**", "web-ext-artifacts/**", "dev-profile/**"]
 }

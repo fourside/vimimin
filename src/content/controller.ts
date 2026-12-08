@@ -1,4 +1,9 @@
-import { ACTIONS, type ActionName, type FinderName } from "../core/actions.js";
+import {
+  ACTIONS,
+  type ActionName,
+  type FinderName,
+  isPageActionName,
+} from "../core/actions.js";
 import type { Diag } from "../core/diag/recorder.js";
 import { classifyError } from "../core/diag/sanitize.js";
 import { toKeyNotation } from "../core/key-notation.js";
@@ -200,7 +205,9 @@ export function setupController(
     try {
       switch (spec.kind) {
         case "page":
-          runPageAction(actionName as keyof PageActions, spec.scrolls);
+          if (isPageActionName(actionName)) {
+            runPageAction(actionName, spec.scrolls);
+          }
           break;
         case "hint":
           startHintSession(actionName, spec.hint);

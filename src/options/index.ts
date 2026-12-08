@@ -1,9 +1,10 @@
 import { parseConfig } from "../core/config.js";
 import { setupDiagnostics } from "./diagnostics.js";
+import { getById } from "./dom.js";
 
-const textarea = document.getElementById("config") as HTMLTextAreaElement;
-const saveButton = document.getElementById("save") as HTMLButtonElement;
-const status = document.getElementById("status") as HTMLSpanElement;
+const textarea = getById("config", HTMLTextAreaElement);
+const saveButton = getById("save", HTMLButtonElement);
+const status = getById("status", HTMLSpanElement);
 
 function showStatus(message: string, type: "success" | "error"): void {
   status.textContent = message;

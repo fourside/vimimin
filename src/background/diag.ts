@@ -1,4 +1,8 @@
-import { DiagRecorder, type StoredLog } from "../core/diag/recorder.js";
+import {
+  DiagRecorder,
+  isStoredLog,
+  type StoredLog,
+} from "../core/diag/recorder.js";
 import {
   BG_LOG_PREFIX,
   CONTENT_LOG_PREFIX,
@@ -15,6 +19,7 @@ import {
   classifyScheme,
   randomId,
 } from "../core/diag/sanitize.js";
+import { isObject } from "../shared/guards.js";
 
 declare const __BUILD_ID__: string;
 
@@ -65,15 +70,22 @@ async function snapshotContent(
     setTimeout(() => reject("timeout"), SNAPSHOT_TIMEOUT_MS),
   );
   try {
-    const res = (await Promise.race([
+    const res = await Promise.race([
       browser.tabs.sendMessage(
         tabId,
         { type: "diag-snapshot" },
         { frameId: 0 },
       ),
       timeout,
-    ])) as { state?: unknown; log?: StoredLog };
-    return { status: "ok", state: res?.state, log: res?.log };
+    ]);
+    if (!isObject(res)) {
+      return { status: "ok" };
+    }
+    return {
+      status: "ok",
+      state: res.state,
+      log: isStoredLog(res.log) ? res.log : undefined,
+    };
   } catch (e) {
     if (e === "timeout") {
       return { status: "timeout" };

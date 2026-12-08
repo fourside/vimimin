@@ -3,7 +3,7 @@ import { parseSettings, SETTINGS_KEY } from "../core/diag/retention.js";
 import { classifyError, classifyScheme } from "../core/diag/sanitize.js";
 import { defaultKeymap } from "../core/keymap.js";
 import { defaultSiteinfos } from "../core/siteinfo.js";
-import type { BackgroundResponse } from "../shared/messages.js";
+import { isObject } from "../shared/guards.js";
 import { isBackgroundMessage, sendToBackground } from "../shared/messages.js";
 import { createPageActions } from "./actions/page-actions.js";
 import { setupController } from "./controller.js";
@@ -49,14 +49,10 @@ declare const __E2E__: boolean;
 
   sendToBackground({ type: "get-enabled" }).then(
     (response) => {
-      if (
-        typeof response === "object" &&
-        response !== null &&
-        typeof (response as Record<string, unknown>).enabled === "boolean"
-      ) {
-        const res = response as BackgroundResponse;
-        diag.setMeta({ tabId: res.tabId ?? null });
-        controller.setEnabled(res.enabled, "init");
+      if (isObject(response) && typeof response.enabled === "boolean") {
+        const { tabId } = response;
+        diag.setMeta({ tabId: typeof tabId === "number" ? tabId : null });
+        controller.setEnabled(response.enabled, "init");
       }
     },
     (e: unknown) => {
