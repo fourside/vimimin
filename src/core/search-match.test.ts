@@ -39,6 +39,17 @@ describe("findMatches", () => {
     ]);
   });
 
+  it("reports offsets of the original text when lowercasing changes length", () => {
+    expect(findMatches("x", "İx")).toEqual([{ start: 1, length: 1 }]);
+  });
+
+  it("steps over surrogate pairs", () => {
+    expect(findMatches("😀", "😀😀")).toEqual([
+      { start: 0, length: 2 },
+      { start: 2, length: 2 },
+    ]);
+  });
+
   it("handles query longer than text", () => {
     expect(findMatches("long query", "short")).toEqual([]);
   });

@@ -8,18 +8,16 @@ export function findMatches(query: string, text: string): MatchRange[] {
     return [];
   }
 
-  const lowerQuery = query.toLowerCase();
-  const lowerText = text.toLowerCase();
+  const pattern = new RegExp(
+    query.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"),
+    "giu",
+  );
   const ranges: MatchRange[] = [];
-  let pos = 0;
 
-  while (pos <= lowerText.length - lowerQuery.length) {
-    const index = lowerText.indexOf(lowerQuery, pos);
-    if (index === -1) {
-      break;
-    }
-    ranges.push({ start: index, length: query.length });
-    pos = index + 1;
+  for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+    ranges.push({ start: m.index, length: m[0].length });
+    const codePoint = text.codePointAt(m.index) ?? 0;
+    pattern.lastIndex = m.index + (codePoint > 0xffff ? 2 : 1);
   }
 
   return ranges;
