@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { decideKey, gateKey } from "./key-dispatch.js";
+import { gateKey } from "./key-dispatch.js";
 
-const press = (
-  key: string,
-  extra: Partial<Parameters<typeof gateKey>[0]> = {},
-) => ({
+type Input = Parameters<typeof gateKey>[0];
+
+const press = (key: string, extra: Partial<Input> = {}): Input => ({
   key,
   shiftKey: false,
   isComposing: false,
@@ -15,8 +14,18 @@ const press = (
 describe("gateKey", () => {
   it.each([
     [
-      "composing wins over everything",
+      "composing wins over the toggle",
       press("Escape", { shiftKey: true, isComposing: true }),
+      "composing",
+    ],
+    [
+      "composing wins over disabled",
+      press("a", { isComposing: true, enabled: false }),
+      "composing",
+    ],
+    [
+      "composing wins over the toggle while disabled",
+      press("Escape", { shiftKey: true, isComposing: true, enabled: false }),
       "composing",
     ],
     [
@@ -39,39 +48,9 @@ describe("gateKey", () => {
       press("Escape", { enabled: false }),
       "disabled",
     ],
-    ["other keys pass while enabled", press("j"), null],
-    ["plain Escape passes while enabled", press("Escape"), null],
+    ["other keys pass while enabled", press("j"), "pass"],
+    ["plain Escape passes while enabled", press("Escape"), "pass"],
   ] as const)("%s", (_, input, expected) => {
     expect(gateKey(input)).toBe(expected);
-  });
-});
-
-describe("decideKey", () => {
-  it.each([
-    ["insert", "Escape", false, "leave-insert"],
-    ["insert", "j", false, "ignore-insert"],
-    ["hint", "Escape", false, "cancel-hint"],
-    ["hint", "a", false, "feed-hint"],
-    ["search", "Escape", false, "cancel-search"],
-    ["search", "a", false, "pass-to-search"],
-    ["normal", "Escape", true, "clear-highlights"],
-    ["normal", "Escape", false, "feed-keymap"],
-    ["normal", "j", true, "feed-keymap"],
-    ["normal", "j", false, "feed-keymap"],
-  ] as const)(
-    "%s mode, %s (highlighted: %s) → %s",
-    (mode, key, highlighted, expected) => {
-      expect(decideKey({ key, mode, searchHighlighted: highlighted })).toBe(
-        expected,
-      );
-    },
-  );
-
-  it("only clears highlights in normal mode", () => {
-    for (const mode of ["insert", "hint", "search"] as const) {
-      expect(
-        decideKey({ key: "Escape", mode, searchHighlighted: true }),
-      ).not.toBe("clear-highlights");
-    }
   });
 });

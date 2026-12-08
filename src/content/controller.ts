@@ -6,7 +6,7 @@ import {
 } from "../core/actions.js";
 import type { Diag } from "../core/diag/recorder.js";
 import { classifyError } from "../core/diag/sanitize.js";
-import { decideKey, gateKey } from "../core/key-dispatch.js";
+import { gateKey } from "../core/key-dispatch.js";
 import { toKeyNotation } from "../core/key-notation.js";
 import { KeyHandler } from "../core/keyhandler.js";
 import type { Keymap } from "../core/keymap.js";
@@ -277,14 +277,13 @@ export function setupController(
         diag.record("input.untrusted", { mode: state.mode });
       }
 
-      switch (
-        gateKey({
-          key: e.key,
-          shiftKey: e.shiftKey,
-          isComposing: e.isComposing,
-          enabled,
-        })
-      ) {
+      const gate = gateKey({
+        key: e.key,
+        shiftKey: e.shiftKey,
+        isComposing: e.isComposing,
+        enabled,
+      });
+      switch (gate) {
         case "composing":
           diag.record("input.ignored", {
             reason: "composing",
@@ -303,8 +302,10 @@ export function setupController(
             mode: state.mode,
           });
           return;
-        case null:
+        case "pass":
           break;
+        default:
+          gate satisfies never;
       }
 
       checkFocus();
@@ -316,53 +317,47 @@ export function setupController(
         transition({ type: "blur-input" });
       }
 
-      switch (
-        decideKey({
-          key: e.key,
-          mode: state.mode,
-          searchHighlighted: lastSearch?.highlighted ?? false,
-        })
-      ) {
-        case "leave-insert":
-          transition({ type: "escape" });
-          if (focused instanceof HTMLElement) {
-            focused.blur();
+      switch (state.mode) {
+        case "insert":
+          if (e.key === "Escape") {
+            transition({ type: "escape" });
+            if (focused instanceof HTMLElement) {
+              focused.blur();
+            }
+          } else {
+            diag.record("input.ignored", { reason: "insert", mode: "insert" });
           }
           return;
-        case "ignore-insert":
-          diag.record("input.ignored", { reason: "insert", mode: state.mode });
-          return;
-        case "cancel-hint":
+        case "hint":
           suppress(e);
-          endHintSession();
-          return;
-        case "feed-hint":
-          suppress(e);
-          if (
-            state.mode === "hint" &&
-            state.session.feedKey(e.key) !== "continue"
-          ) {
+          if (e.key === "Escape") {
+            endHintSession();
+          } else if (state.session.feedKey(e.key) !== "continue") {
             transition({ type: "hint-complete" });
           }
           return;
-        case "cancel-search":
-          suppress(e);
-          endSearchSession();
-          return;
-        case "pass-to-search": {
-          const reason =
-            state.mode === "search" ? searchStuckReason(state.session) : null;
-          if (reason) {
-            diag.record("input.ignored", { reason, mode: state.mode });
+        case "search":
+          if (e.key === "Escape") {
+            suppress(e);
+            endSearchSession();
+            return;
+          }
+          {
+            const reason = searchStuckReason(state.session);
+            if (reason) {
+              diag.record("input.ignored", { reason, mode: "search" });
+            }
           }
           return;
-        }
-        case "clear-highlights":
-          suppress(e);
-          lastSearch?.clearHighlights();
-          return;
-        case "feed-keymap":
+        case "normal":
+          if (e.key === "Escape" && lastSearch?.highlighted) {
+            suppress(e);
+            lastSearch.clearHighlights();
+            return;
+          }
           break;
+        default:
+          state satisfies never;
       }
 
       const key = toKeyNotation(e);
