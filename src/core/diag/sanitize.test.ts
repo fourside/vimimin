@@ -111,6 +111,16 @@ describe("sanitizeFields", () => {
     ).toEqual({ seqLen: 2, mode: "other" });
   });
 
+  it("ignores fields named like Object.prototype members", () => {
+    expect(
+      sanitizeFields(
+        "command",
+        { constructor: "x", toString: "y", action: "reload" },
+        stack,
+      ),
+    ).toEqual({ action: "reload" });
+  });
+
   it("passes stacks through the sanitizer", () => {
     expect(sanitizeFields("command.failed", { stack: "abc" }, stack)).toEqual({
       stack: "clean:3",

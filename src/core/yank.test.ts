@@ -14,6 +14,18 @@ describe("formatMarkdownLink", () => {
     );
   });
 
+  it("escapes a trailing backslash so the link stays closed", () => {
+    expect(formatMarkdownLink("a\\", "https://example.com")).toBe(
+      "[a\\\\](https://example.com)",
+    );
+  });
+
+  it("collapses line breaks so a blank line cannot end the link", () => {
+    expect(formatMarkdownLink("a\n\n  b", "https://example.com")).toBe(
+      "[a b](https://example.com)",
+    );
+  });
+
   it("handles empty title", () => {
     expect(formatMarkdownLink("", "https://example.com")).toBe(
       "[](https://example.com)",

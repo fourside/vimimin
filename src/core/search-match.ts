@@ -3,24 +3,24 @@ type MatchRange = {
   length: number;
 };
 
-export function findMatches(query: string, text: string): MatchRange[] {
+export function createMatcher(query: string): (text: string) => MatchRange[] {
   if (query === "") {
-    return [];
+    return () => [];
   }
 
-  const lowerQuery = query.toLowerCase();
-  const lowerText = text.toLowerCase();
-  const ranges: MatchRange[] = [];
-  let pos = 0;
+  const pattern = new RegExp(
+    query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    "giu",
+  );
 
-  while (pos <= lowerText.length - lowerQuery.length) {
-    const index = lowerText.indexOf(lowerQuery, pos);
-    if (index === -1) {
-      break;
+  return (text) => {
+    const ranges: MatchRange[] = [];
+    pattern.lastIndex = 0;
+    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+      ranges.push({ start: m.index, length: m[0].length });
+      const codePoint = text.codePointAt(m.index) ?? 0;
+      pattern.lastIndex = m.index + (codePoint > 0xffff ? 2 : 1);
     }
-    ranges.push({ start: index, length: query.length });
-    pos = index + 1;
-  }
-
-  return ranges;
+    return ranges;
+  };
 }
