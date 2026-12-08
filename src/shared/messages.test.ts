@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isContentMessage } from "./messages.js";
+import {
+  isBackgroundMessage,
+  isContentMessage,
+  isFinderEntry,
+  isTabInfo,
+} from "./messages.js";
 
 describe("isContentMessage", () => {
   it("accepts valid simple message", () => {
@@ -104,5 +109,50 @@ describe("set-enabled", () => {
       true,
     );
     expect(isContentMessage({ type: "set-enabled" })).toBe(false);
+  });
+});
+
+describe("isBackgroundMessage", () => {
+  it("accepts the messages the background sends to content scripts", () => {
+    expect(isBackgroundMessage({ type: "diag-snapshot" })).toBe(true);
+    expect(isBackgroundMessage({ type: "set-enabled", enabled: true })).toBe(
+      true,
+    );
+  });
+
+  it("rejects set-enabled without a boolean", () => {
+    expect(isBackgroundMessage({ type: "set-enabled" })).toBe(false);
+    expect(isBackgroundMessage({ type: "set-enabled", enabled: "true" })).toBe(
+      false,
+    );
+  });
+
+  it("rejects content-to-background messages and non-objects", () => {
+    expect(isBackgroundMessage({ type: "tab-next" })).toBe(false);
+    expect(isBackgroundMessage(null)).toBe(false);
+    expect(isBackgroundMessage([{ type: "diag-snapshot" }])).toBe(false);
+  });
+});
+
+describe("finder items", () => {
+  const entry = { title: "Example", url: "https://example.com" };
+  const tab = { ...entry, id: 3, active: false };
+
+  it("accepts an entry with title and url", () => {
+    expect(isFinderEntry(entry)).toBe(true);
+    expect(isFinderEntry(tab)).toBe(true);
+  });
+
+  it("rejects an entry missing title or url", () => {
+    expect(isFinderEntry({ url: entry.url })).toBe(false);
+    expect(isFinderEntry({ title: entry.title, url: 1 })).toBe(false);
+  });
+
+  it("accepts a tab only with numeric id and boolean active", () => {
+    expect(isTabInfo(tab)).toBe(true);
+    expect(isTabInfo(entry)).toBe(false);
+    expect(isTabInfo({ ...tab, id: "3" })).toBe(false);
+    expect(isTabInfo({ ...tab, active: undefined })).toBe(false);
+    expect(isTabInfo({ id: 3, active: true, url: entry.url })).toBe(false);
   });
 });
