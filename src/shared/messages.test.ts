@@ -35,11 +35,12 @@ describe("isContentMessage", () => {
     expect(isContentMessage({ type: "unknown-action" })).toBe(false);
   });
 
-  it("rejects types named like Object.prototype members", () => {
-    for (const type of ["constructor", "toString", "__proto__"]) {
+  it.each(["constructor", "toString", "__proto__"])(
+    "rejects the type %s named like an Object.prototype member",
+    (type) => {
       expect(isContentMessage({ type })).toBe(false);
-    }
-  });
+    },
+  );
 
   it("rejects tab-switch without tabId", () => {
     expect(isContentMessage({ type: "tab-switch" })).toBe(false);
@@ -163,11 +164,14 @@ describe("finder items", () => {
     expect(isFinderEntry({ title: entry.title, url: 1 })).toBe(false);
   });
 
-  it("rejects non-object items without throwing", () => {
-    for (const item of [null, undefined, "x", [entry]]) {
-      expect(isFinderEntry(item)).toBe(false);
-      expect(isTabInfo(item)).toBe(false);
-    }
+  it.each([
+    ["null", null],
+    ["undefined", undefined],
+    ["a string", "x"],
+    ["an array of entries", [entry]],
+  ])("rejects %s as an item without throwing", (_, item) => {
+    expect(isFinderEntry(item)).toBe(false);
+    expect(isTabInfo(item)).toBe(false);
   });
 
   it("accepts a tab only with numeric id and boolean active", () => {
@@ -175,6 +179,7 @@ describe("finder items", () => {
     expect(isTabInfo(entry)).toBe(false);
     expect(isTabInfo({ ...tab, id: "3" })).toBe(false);
     expect(isTabInfo({ ...tab, active: undefined })).toBe(false);
+    expect(isTabInfo({ ...tab, active: "false" })).toBe(false);
     expect(isTabInfo({ id: 3, active: true, url: entry.url })).toBe(false);
     expect(isTabInfo({ id: 3, active: true, title: entry.title })).toBe(false);
   });
