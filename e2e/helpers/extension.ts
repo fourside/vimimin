@@ -20,7 +20,7 @@ export const test = base.extend<
       const userDataDir = mkdtempSync(join(tmpdir(), "vimimin-e2e-"));
       const browserType = withExtension(playwright.firefox, extensionPath);
       const context = await browserType.launchPersistentContext(userDataDir, {
-        headless: false,
+        headless: true,
       });
       await use(context);
       await context.close();
