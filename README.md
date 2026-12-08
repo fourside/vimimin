@@ -93,7 +93,7 @@ npm run build     # Build to dist/
 npm run dev       # Run in Firefox with live reload
 npm test          # Run unit tests (vitest)
 npm run test:e2e  # Run E2E tests (Playwright + Firefox, builds an E2E bundle)
-npm run check     # Format check (Biome) and lint (oxlint)
+npm run check     # Format check (Biome), lint (oxlint) and extension checks
 npm run lint:ext  # Build and lint the extension package (web-ext)
 npm run typecheck # Type check (src + e2e)
 ```
@@ -115,6 +115,7 @@ The signed `.xpi` file will be output to `web-ext-artifacts/`.
 `main` only accepts pull requests that pass CI, so the version bump goes through a PR and the tag is pushed after it merges:
 
 ```bash
+git switch main && git pull
 git switch -c release/vX.Y.Z
 npm version <patch|minor|major> --no-git-tag-version   # bumps package.json, package-lock.json and src/manifest.json
 git commit -am "chore: release vX.Y.Z"

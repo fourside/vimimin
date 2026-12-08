@@ -3,7 +3,7 @@
 ## Commands
 
 ```bash
-npm run build        # esbuild → dist/ (content.js, background.js, options.js, manifest, icons)
+npm run build        # esbuild → dist/ (content.js, background.js, options.js, options.html, manifest, icons)
 npm run dev          # live-reload dev server with web-ext + Firefox
 npm run check        # biome format check + oxlint + scripts/check-extension.mjs
 npm run format       # biome format and organize imports (writes files)
@@ -17,7 +17,7 @@ npm run test:watch   # vitest watch mode
 ```
 
 Run a single test file: `npx vitest run src/core/mode.test.ts`
-Run a single E2E spec: `npx playwright test e2e/scroll.spec.ts`
+Run a single E2E spec: `npm run test:e2e -- e2e/scroll.spec.ts` (builds with the E2E flag first)
 
 ## Architecture
 
@@ -38,7 +38,7 @@ Three entry points bundled by esbuild (IIFE, target firefox142):
 
 **Modes:** `core/mode.ts` defines `ModeState` (normal / insert / hint with its session / search with its session) and `nextState()`. A hint or search mode always carries its session, so a mode without a session cannot exist. Tab, bookmark and history finders are `FinderSession`s (sources in `FINDER_SOURCES`) that reuse the search mode.
 
-**Messages:** `ContentMessage` is a union; `isContentMessage` validates through a per-type table keyed by message type, so adding a type without a validator is a type error. Content and options send through the typed `sendToBackground`.
+**Messages:** `ContentMessage` is a union; `isContentMessage` validates through a per-type table keyed by message type, so adding a type without a validator is a type error. Content and options send through `sendToBackground`, which types the request; responses arrive as `unknown` and are narrowed with guards.
 
 **Config:** `parseConfig` drops invalid keymap / siteinfo entries and returns them as issues. The options page refuses to save with issues; content scripts apply the valid part.
 

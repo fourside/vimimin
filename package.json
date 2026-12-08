@@ -16,7 +16,7 @@
     "test:watch": "vitest --watch",
     "typecheck": "tsc && tsc -p e2e",
     "prepare": "git config core.hooksPath .githooks",
-    "version": "node scripts/sync-manifest-version.mjs && git add src/manifest.json"
+    "version": "node scripts/sync-manifest-version.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
