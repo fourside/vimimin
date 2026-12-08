@@ -4,9 +4,9 @@ import { classifyError } from "../core/diag/sanitize.js";
 import { toKeyNotation } from "../core/key-notation.js";
 import { KeyHandler } from "../core/keyhandler.js";
 import type { Keymap } from "../core/keymap.js";
-import { nextMode } from "../core/mode.js";
+import { type ModeEvent, type ModeState, nextState } from "../core/mode.js";
 import { type ContentMessage, sendToBackground } from "../shared/messages.js";
-import type { HintActionType, Mode, ModeEvent } from "../shared/types.js";
+import type { HintActionType } from "../shared/types.js";
 import type { PageActions } from "./actions/page-actions.js";
 import { describeFocus, isRootScrollable, isUiPresent } from "./diag.js";
 import { deepActiveElement, isEditable } from "./editable.js";
@@ -19,6 +19,8 @@ type Controller = {
   getSnapshot(): Record<string, unknown>;
 };
 
+type Search = SearchSession | FinderSession;
+
 const SCROLL_EFFECT_DELAY_MS = 100;
 
 export function setupController(
@@ -27,23 +29,24 @@ export function setupController(
   diag: Diag,
 ): Controller {
   let enabled = true;
-  let mode: Mode = "normal";
-  let hintSession: HintSession | null = null;
-  let searchSession: SearchSession | null = null;
+  let state: ModeState<HintSession, Search> = { mode: "normal" };
   let lastSearch: SearchSession | null = null;
   let toggledByShortcut = false;
-  let finderSession: FinderSession | null = null;
   const handler = new KeyHandler(keymap, handleAction);
 
   let lastKeydownAt: number | null = null;
   let lastFocusKind = "";
   let lastHref = location.href;
 
-  function transition(event: ModeEvent): void {
-    const from = mode;
-    mode = nextMode(mode, event);
-    if (from !== mode) {
-      diag.record("mode.changed", { from, to: mode, event });
+  function transition(event: ModeEvent<HintSession, Search>): void {
+    const from = state.mode;
+    state = nextState(state, event);
+    if (from !== state.mode) {
+      diag.record("mode.changed", {
+        from,
+        to: state.mode,
+        event: event.type,
+      });
     }
   }
 
@@ -69,30 +72,29 @@ export function setupController(
     actionName: ActionName,
     actionType: HintActionType,
   ): void {
-    hintSession = new HintSession(actionType);
+    const session = new HintSession(actionType);
     diag.record("command", {
       action: actionName,
       effect: "shown",
-      targetCount: hintSession.targetCount,
+      targetCount: session.targetCount,
     });
-    transition("enter-hint");
+    transition({ type: "enter-hint", session });
   }
 
   function endHintSession(): void {
-    hintSession?.destroy();
-    hintSession = null;
-    transition("hint-complete");
+    if (state.mode === "hint") {
+      state.session.destroy();
+    }
+    transition({ type: "hint-complete" });
   }
 
   function startSearchSession(): void {
     lastSearch?.clearHighlights();
     const session = new SearchSession();
-    searchSession = session;
     lastSearch = session;
-    transition("enter-search");
+    transition({ type: "enter-search", session });
     session.start(() => {
-      searchSession = null;
-      transition("search-complete");
+      transition({ type: "search-complete", session });
     });
   }
 
@@ -101,11 +103,10 @@ export function setupController(
     finder: FinderName,
   ): void {
     const source = FINDER_SOURCES[finder];
-    const session = new FinderSession(
+    const session: FinderSession = new FinderSession(
       source,
       () => {
-        finderSession = null;
-        transition("search-complete");
+        transition({ type: "search-complete", session });
       },
       {
         onShown: () =>
@@ -115,16 +116,12 @@ export function setupController(
         onLateResponse: () => diag.record("finder.late_response", { finder }),
       },
     );
-    finderSession = session;
-    transition("enter-search");
+    transition({ type: "enter-search", session });
     void session.start();
   }
 
-  function searchStuckReason(): string | null {
-    if (!searchSession && !finderSession) {
-      return "search-no-session";
-    }
-    if (finderSession && !finderSession.shown) {
+  function searchStuckReason(session: Search): string | null {
+    if (session instanceof FinderSession && !session.shown) {
       return "search-loading";
     }
     if (
@@ -139,9 +136,10 @@ export function setupController(
     return null;
   }
 
-  function endSearchSessions(): void {
-    searchSession?.close();
-    finderSession?.destroy();
+  function endSearchSession(): void {
+    if (state.mode === "search") {
+      state.session.close();
+    }
   }
 
   function runPageAction(
@@ -240,14 +238,14 @@ export function setupController(
       lastKeydownAt = performance.now();
       if (location.href !== lastHref) {
         lastHref = location.href;
-        diag.record("page.lifecycle", { kind: "spa-nav", mode });
+        diag.record("page.lifecycle", { kind: "spa-nav", mode: state.mode });
       }
       if (!e.isTrusted) {
-        diag.record("input.untrusted", { mode });
+        diag.record("input.untrusted", { mode: state.mode });
       }
 
       if (e.isComposing) {
-        diag.record("input.ignored", { reason: "composing", mode });
+        diag.record("input.ignored", { reason: "composing", mode: state.mode });
         return;
       }
 
@@ -255,12 +253,8 @@ export function setupController(
         suppress(e);
         enabled = !enabled;
         diag.record("enabled.changed", { enabled, source: "shortcut" });
-        if (mode === "hint") {
-          endHintSession();
-        }
-        if (mode === "search") {
-          endSearchSessions();
-        }
+        endHintSession();
+        endSearchSession();
         handler.reset();
         toggledByShortcut = true;
         send({ type: "set-enabled", enabled }).catch(() => {});
@@ -268,7 +262,7 @@ export function setupController(
       }
 
       if (!enabled) {
-        diag.record("input.ignored", { reason: "disabled", mode });
+        diag.record("input.ignored", { reason: "disabled", mode: state.mode });
         return;
       }
 
@@ -276,50 +270,45 @@ export function setupController(
 
       const focused = deepActiveElement();
       if (isEditable(focused)) {
-        transition("focus-input");
-      } else if (mode === "insert") {
-        transition("blur-input");
+        transition({ type: "focus-input" });
+      } else {
+        transition({ type: "blur-input" });
       }
 
-      if (mode === "insert") {
+      if (state.mode === "insert") {
         if (e.key === "Escape") {
-          transition("escape");
+          transition({ type: "escape" });
           if (focused instanceof HTMLElement) {
             focused.blur();
           }
         } else {
-          diag.record("input.ignored", { reason: "insert", mode });
+          diag.record("input.ignored", { reason: "insert", mode: state.mode });
         }
         return;
       }
 
-      if (mode === "hint") {
+      if (state.mode === "hint") {
         suppress(e);
         if (e.key === "Escape") {
           endHintSession();
           return;
         }
-        if (hintSession) {
-          const result = hintSession.feedKey(e.key);
-          if (result === "complete" || result === "cancel") {
-            hintSession = null;
-            transition("hint-complete");
-          }
-        } else {
-          diag.record("input.ignored", { reason: "hint-no-session", mode });
+        const result = state.session.feedKey(e.key);
+        if (result === "complete" || result === "cancel") {
+          transition({ type: "hint-complete" });
         }
         return;
       }
 
-      if (mode === "search") {
+      if (state.mode === "search") {
         if (e.key === "Escape") {
           suppress(e);
-          endSearchSessions();
+          endSearchSession();
           return;
         }
-        const reason = searchStuckReason();
+        const reason = searchStuckReason(state.session);
         if (reason) {
-          diag.record("input.ignored", { reason, mode });
+          diag.record("input.ignored", { reason, mode: state.mode });
         }
         return;
       }
@@ -335,12 +324,15 @@ export function setupController(
         return;
       }
       const pendingBefore = handler.pendingLength;
-      const actionName = handler.feed(key, mode);
+      const actionName = handler.feed(key, state.mode);
       if (actionName) {
         suppress(e);
         handleAction(actionName);
       } else if (handler.pendingLength === 0) {
-        diag.record("binding.unmatched", { seqLen: pendingBefore + 1, mode });
+        diag.record("binding.unmatched", {
+          seqLen: pendingBefore + 1,
+          mode: state.mode,
+        });
       }
     },
     true,
@@ -351,18 +343,14 @@ export function setupController(
       checkFocus();
     }
     if (isEditable(deepActiveElement())) {
-      if (mode === "hint") {
-        endHintSession();
-      }
-      transition("focus-input");
+      endHintSession();
+      transition({ type: "focus-input" });
       handler.reset();
     }
   });
 
   document.addEventListener("focusout", () => {
-    if (mode === "insert") {
-      transition("blur-input");
-    }
+    transition({ type: "blur-input" });
   });
 
   window.addEventListener("blur", (e) => {
@@ -374,7 +362,11 @@ export function setupController(
   for (const kind of ["pageshow", "pagehide"] as const) {
     window.addEventListener(kind, (e) => {
       if (e.isTrusted) {
-        diag.record("page.lifecycle", { kind, persisted: e.persisted, mode });
+        diag.record("page.lifecycle", {
+          kind,
+          persisted: e.persisted,
+          mode: state.mode,
+        });
       }
     });
   }
@@ -382,7 +374,7 @@ export function setupController(
     if (e.isTrusted) {
       diag.record("page.lifecycle", {
         kind: document.visibilityState === "hidden" ? "hidden" : "visible",
-        mode,
+        mode: state.mode,
       });
     }
   });
@@ -397,12 +389,14 @@ export function setupController(
     },
     getSnapshot() {
       return {
-        mode,
+        mode: state.mode,
         enabled,
         sessions: {
-          hint: hintSession !== null,
-          search: searchSession !== null,
-          finder: finderSession !== null,
+          hint: state.mode === "hint",
+          search:
+            state.mode === "search" && state.session instanceof SearchSession,
+          finder:
+            state.mode === "search" && state.session instanceof FinderSession,
         },
         ui: {
           hint: isUiPresent("vimimin-hint-container"),

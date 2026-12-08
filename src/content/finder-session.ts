@@ -82,7 +82,7 @@ export class FinderSession {
     try {
       items = await this.source.load();
     } catch (e) {
-      this.destroy();
+      this.close();
       this.events.onFetchFailed(e);
       return;
     }
@@ -99,7 +99,7 @@ export class FinderSession {
       onMoveUp: () => this.move(-1),
       onMoveDown: () => this.move(1),
       onDelete: remove && (() => this.removeSelected(remove)),
-      onClose: () => this.destroy(),
+      onClose: () => this.close(),
     });
     this.shown = true;
     this.render();
@@ -139,7 +139,7 @@ export class FinderSession {
     if (item) {
       this.source.select(item);
     }
-    this.destroy();
+    this.close();
   }
 
   private removeSelected(remove: (item: FinderEntry) => void): void {
@@ -161,7 +161,7 @@ export class FinderSession {
     updateFinderList(this.filtered, this.selectedIndex);
   }
 
-  destroy(): void {
+  close(): void {
     if (this.closed) {
       return;
     }

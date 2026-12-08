@@ -1,5 +1,6 @@
 import { CONTENT_MESSAGE_TYPES } from "../../shared/messages.js";
 import { ACTION_NAMES } from "../actions.js";
+import { MODE_EVENT_TYPES } from "../mode.js";
 
 export type FieldValue = string | number | boolean | null;
 
@@ -90,11 +91,9 @@ const EVENT_SPECS = {
       "composing",
       "disabled",
       "insert",
-      "search-no-session",
       "search-loading",
       "search-no-ui",
       "search-unfocused",
-      "hint-no-session",
     ],
     mode: MODES,
   },
@@ -103,15 +102,7 @@ const EVENT_SPECS = {
   "mode.changed": {
     from: MODES,
     to: MODES,
-    event: [
-      "focus-input",
-      "blur-input",
-      "escape",
-      "enter-hint",
-      "hint-complete",
-      "enter-search",
-      "search-complete",
-    ],
+    event: MODE_EVENT_TYPES,
   },
   command: {
     action: ACTION,
