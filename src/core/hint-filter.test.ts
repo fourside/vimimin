@@ -27,9 +27,9 @@ describe("filterLabels", () => {
     expect(result).toEqual({ status: "none" });
   });
 
-  it("narrows to one candidate but not yet exact match", () => {
-    const result = filterLabels("a", ["aa", "ab"]);
-    expect(result).toEqual({ status: "narrowed", remaining: ["aa", "ab"] });
+  it("does not auto-select a sole remaining candidate before it is fully typed", () => {
+    const result = filterLabels("a", ["aa", "sd"]);
+    expect(result).toEqual({ status: "narrowed", remaining: ["aa"] });
   });
 
   it("handles single-char labels with exact match", () => {

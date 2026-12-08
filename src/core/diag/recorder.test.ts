@@ -37,13 +37,17 @@ describe("DiagRecorder", () => {
     expect(writes[0]?.events).toHaveLength(2);
   });
 
-  it("writes at least every maxDelay while events keep coming", async () => {
+  it("writes within 10s even while events keep coming", async () => {
     const { recorder, writes } = setup();
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 9; i++) {
       recorder.record("binding.unmatched", { seqLen: i });
       await vi.advanceTimersByTimeAsync(1000);
     }
-    expect(writes.length).toBeGreaterThanOrEqual(1);
+    recorder.record("binding.unmatched", { seqLen: 9 });
+    expect(writes).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.events).toHaveLength(10);
   });
 
   it("assigns increasing sequence numbers and sanitizes fields", () => {
