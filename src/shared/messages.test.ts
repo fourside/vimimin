@@ -35,6 +35,12 @@ describe("isContentMessage", () => {
     expect(isContentMessage({ type: "unknown-action" })).toBe(false);
   });
 
+  it("rejects types named like Object.prototype members", () => {
+    for (const type of ["constructor", "toString", "__proto__"]) {
+      expect(isContentMessage({ type })).toBe(false);
+    }
+  });
+
   it("rejects tab-switch without tabId", () => {
     expect(isContentMessage({ type: "tab-switch" })).toBe(false);
   });
@@ -93,6 +99,7 @@ describe("diag-record", () => {
   it("accepts an optional positive number of minutes", () => {
     expect(isContentMessage({ type: "diag-record" })).toBe(true);
     expect(isContentMessage({ type: "diag-record", minutes: 30 })).toBe(true);
+    expect(isContentMessage({ type: "diag-record", minutes: 0 })).toBe(false);
     expect(isContentMessage({ type: "diag-record", minutes: -1 })).toBe(false);
     expect(
       isContentMessage({ type: "diag-record", minutes: Number("1e400") }),
@@ -109,6 +116,9 @@ describe("set-enabled", () => {
       true,
     );
     expect(isContentMessage({ type: "set-enabled" })).toBe(false);
+    expect(isContentMessage({ type: "set-enabled", enabled: "true" })).toBe(
+      false,
+    );
   });
 });
 
@@ -116,6 +126,9 @@ describe("isBackgroundMessage", () => {
   it("accepts the messages the background sends to content scripts", () => {
     expect(isBackgroundMessage({ type: "diag-snapshot" })).toBe(true);
     expect(isBackgroundMessage({ type: "set-enabled", enabled: true })).toBe(
+      true,
+    );
+    expect(isBackgroundMessage({ type: "set-enabled", enabled: false })).toBe(
       true,
     );
   });
@@ -127,10 +140,10 @@ describe("isBackgroundMessage", () => {
     );
   });
 
-  it("rejects content-to-background messages and non-objects", () => {
+  it("rejects types the background never sends and non-objects", () => {
     expect(isBackgroundMessage({ type: "tab-next" })).toBe(false);
     expect(isBackgroundMessage(null)).toBe(false);
-    expect(isBackgroundMessage([{ type: "diag-snapshot" }])).toBe(false);
+    expect(isBackgroundMessage("diag-snapshot")).toBe(false);
   });
 });
 
@@ -143,9 +156,18 @@ describe("finder items", () => {
     expect(isFinderEntry(tab)).toBe(true);
   });
 
-  it("rejects an entry missing title or url", () => {
+  it("rejects an entry without string title and url", () => {
     expect(isFinderEntry({ url: entry.url })).toBe(false);
+    expect(isFinderEntry({ title: entry.title })).toBe(false);
+    expect(isFinderEntry({ title: 1, url: entry.url })).toBe(false);
     expect(isFinderEntry({ title: entry.title, url: 1 })).toBe(false);
+  });
+
+  it("rejects non-object items without throwing", () => {
+    for (const item of [null, undefined, "x", [entry]]) {
+      expect(isFinderEntry(item)).toBe(false);
+      expect(isTabInfo(item)).toBe(false);
+    }
   });
 
   it("accepts a tab only with numeric id and boolean active", () => {
@@ -154,5 +176,6 @@ describe("finder items", () => {
     expect(isTabInfo({ ...tab, id: "3" })).toBe(false);
     expect(isTabInfo({ ...tab, active: undefined })).toBe(false);
     expect(isTabInfo({ id: 3, active: true, url: entry.url })).toBe(false);
+    expect(isTabInfo({ id: 3, active: true, title: entry.title })).toBe(false);
   });
 });
