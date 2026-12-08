@@ -1,10 +1,9 @@
-import type { Mode } from "../shared/types.js";
 import { type ActionName, isActionName } from "./actions.js";
 import type { KeyBindings, Keymap } from "./keymap.js";
 import type { Siteinfo } from "./siteinfo.js";
 
 type UserConfig = {
-  keymap?: Partial<Record<Mode, Record<string, ActionName | "">>>;
+  keymap?: { normal?: Record<string, ActionName | ""> };
   siteinfo?: Siteinfo[];
 };
 
@@ -16,23 +15,15 @@ export function mergeKeymap(
     return base;
   }
 
-  const result = { ...base };
-  for (const mode of Object.keys(overrides) as Mode[]) {
-    const modeOverrides = overrides[mode];
-    if (!modeOverrides) {
-      continue;
+  const merged: KeyBindings = { ...base.normal };
+  for (const [key, action] of Object.entries(overrides.normal ?? {})) {
+    if (action === "") {
+      delete merged[key];
+    } else {
+      merged[key] = action;
     }
-    const merged: KeyBindings = { ...base[mode] };
-    for (const [key, action] of Object.entries(modeOverrides)) {
-      if (action === "") {
-        delete merged[key];
-      } else {
-        merged[key] = action;
-      }
-    }
-    result[mode] = merged;
   }
-  return result;
+  return { normal: merged };
 }
 
 export function mergeSiteinfos(
@@ -65,9 +56,8 @@ export function validateConfig(value: unknown): UserConfig {
       throw new Error("keymap must be an object");
     }
     const keymapObj = obj.keymap as Record<string, unknown>;
-    const validModes: Mode[] = ["normal", "insert", "hint", "search"];
     for (const key of Object.keys(keymapObj)) {
-      if (!validModes.includes(key as Mode)) {
+      if (key !== "normal") {
         throw new Error(`Invalid mode in keymap: ${key}`);
       }
       const bindings = keymapObj[key];

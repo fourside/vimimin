@@ -1,4 +1,3 @@
-import type { Mode } from "../shared/types.js";
 import type { ActionName } from "./actions.js";
 import type { Keymap } from "./keymap.js";
 
@@ -12,14 +11,14 @@ export class KeyHandler {
     private readonly sequenceTimeout = 300,
   ) {}
 
-  feed(key: string, mode: Mode): ActionName | null {
+  feed(key: string): ActionName | null {
     this.clearTimer();
     this.buffer.push(key);
     const seq = this.buffer.join(" ");
-    const bindings = this.keymap[mode];
+    const bindings = this.keymap.normal;
 
     if (Object.keys(bindings).some((k) => k.startsWith(`${seq} `))) {
-      this.startTimer(mode);
+      this.startTimer();
       return null;
     }
     this.buffer = [];
@@ -35,9 +34,9 @@ export class KeyHandler {
     this.buffer = [];
   }
 
-  private startTimer(mode: Mode): void {
+  private startTimer(): void {
     this.timerId = setTimeout(() => {
-      const action = this.keymap[mode][this.buffer.join(" ")];
+      const action = this.keymap.normal[this.buffer.join(" ")];
       this.buffer = [];
       if (action) {
         this.onTimeout(action);

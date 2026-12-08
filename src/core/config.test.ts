@@ -5,9 +5,6 @@ import type { Siteinfo } from "./siteinfo.js";
 
 const baseKeymap: Keymap = {
   normal: { j: "scroll-down", k: "scroll-up", "g t": "tab-next" },
-  insert: {},
-  hint: {},
-  search: {},
 };
 
 describe("mergeKeymap", () => {
@@ -100,9 +97,12 @@ describe("validateConfig", () => {
     expect(() => validateConfig([])).toThrow("Config must be a JSON object");
   });
 
-  it("throws for invalid mode", () => {
+  it("throws for modes other than normal", () => {
     expect(() => validateConfig({ keymap: { bad: {} } })).toThrow(
       "Invalid mode",
+    );
+    expect(() => validateConfig({ keymap: { insert: {} } })).toThrow(
+      "Invalid mode in keymap: insert",
     );
   });
 

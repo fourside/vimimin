@@ -1,4 +1,5 @@
 import { CONTENT_MESSAGE_TYPES } from "../../shared/messages.js";
+import { MODES } from "../../shared/types.js";
 import { ACTION_NAMES } from "../actions.js";
 import { MODE_EVENT_TYPES } from "../mode.js";
 
@@ -13,8 +14,6 @@ export type DiagEvent = {
   count?: number;
   lastT?: number;
 };
-
-const MODES = ["normal", "insert", "hint", "search"] as const;
 
 export const SCHEMES = [
   "http",

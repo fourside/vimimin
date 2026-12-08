@@ -6,7 +6,7 @@ import { KeyHandler } from "../core/keyhandler.js";
 import type { Keymap } from "../core/keymap.js";
 import { type ModeEvent, type ModeState, nextState } from "../core/mode.js";
 import { type ContentMessage, sendToBackground } from "../shared/messages.js";
-import type { HintActionType } from "../shared/types.js";
+import type { HintActionType, Mode } from "../shared/types.js";
 import type { PageActions } from "./actions/page-actions.js";
 import { describeFocus, isRootScrollable, isUiPresent } from "./diag.js";
 import { deepActiveElement, isEditable } from "./editable.js";
@@ -14,9 +14,21 @@ import { FINDER_SOURCES, FinderSession } from "./finder-session.js";
 import { HintSession } from "./hint-session.js";
 import { SearchSession } from "./search-session.js";
 
+type Snapshot = {
+  mode: Mode;
+  enabled: boolean;
+  sessions: { hint: boolean; search: boolean; finder: boolean };
+  ui: { hint: boolean; searchBar: boolean; finder: boolean };
+  keyBufferLen: number;
+  focusKind: string;
+  docHasFocus: boolean;
+  rootScrollable: boolean;
+  lastKeydownAgoMs: number | null;
+};
+
 type Controller = {
   setEnabled(value: boolean, source: "init" | "toolbar"): void;
-  getSnapshot(): Record<string, unknown>;
+  getSnapshot(): Snapshot;
 };
 
 type Search = SearchSession | FinderSession;
@@ -324,7 +336,7 @@ export function setupController(
         return;
       }
       const pendingBefore = handler.pendingLength;
-      const actionName = handler.feed(key, state.mode);
+      const actionName = handler.feed(key);
       if (actionName) {
         suppress(e);
         handleAction(actionName);
