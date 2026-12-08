@@ -1,4 +1,4 @@
-import { findMatches } from "../../core/search-match.js";
+import { createMatcher } from "../../core/search-match.js";
 
 const HIGHLIGHT_CLASS = "vimimin-search-highlight";
 const CURRENT_CLASS = "vimimin-search-current";
@@ -46,10 +46,11 @@ export class SearchHighlighter {
 
     injectStyles();
     const textNodes = collectTextNodes();
+    const findMatches = createMatcher(query);
 
     for (const textNode of textNodes) {
       const text = textNode.nodeValue ?? "";
-      const matches = findMatches(query, text);
+      const matches = findMatches(text);
       if (matches.length === 0) {
         continue;
       }
