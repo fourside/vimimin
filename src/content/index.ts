@@ -1,15 +1,11 @@
-import { ActionRegistry } from "../core/action-registry.js";
-import { mergeKeymap, mergeSiteinfos, validateConfig } from "../core/config.js";
+import { mergeKeymap, mergeSiteinfos, parseConfig } from "../core/config.js";
 import { parseSettings, SETTINGS_KEY } from "../core/diag/retention.js";
 import { classifyError, classifyScheme } from "../core/diag/sanitize.js";
 import { defaultKeymap } from "../core/keymap.js";
 import { defaultSiteinfos } from "../core/siteinfo.js";
-import { formatMarkdownLink } from "../core/yank.js";
 import type { BackgroundResponse } from "../shared/messages.js";
-import { isBackgroundMessage } from "../shared/messages.js";
-import { applyLdrize } from "./actions/ldrize.js";
-import { registerPageNavActions } from "./actions/page-nav.js";
-import { registerScrollActions } from "./actions/scroll.js";
+import { isBackgroundMessage, sendToBackground } from "../shared/messages.js";
+import { createPageActions } from "./actions/page-actions.js";
 import { setupController } from "./controller.js";
 import { createContentRecorder } from "./diag.js";
 
@@ -28,68 +24,30 @@ declare const __E2E__: boolean;
 
   let keymap = defaultKeymap;
   let siteinfos = defaultSiteinfos;
-  let configLoaded = false;
-  try {
-    if (stored?.userConfig) {
-      const config = validateConfig(stored.userConfig);
-      keymap = mergeKeymap(defaultKeymap, config.keymap);
-      siteinfos = mergeSiteinfos(defaultSiteinfos, config.siteinfo);
+  let configIssues = 0;
+  if (stored?.userConfig) {
+    const { config, issues } = parseConfig(stored.userConfig);
+    keymap = mergeKeymap(defaultKeymap, config.keymap);
+    siteinfos = mergeSiteinfos(defaultSiteinfos, config.siteinfo);
+    configIssues = issues.length;
+    if (issues.length > 0) {
+      console.warn("vimimin: ignored invalid user config entries", issues);
     }
-    configLoaded = stored !== null;
-  } catch (e) {
-    diag.record("content.init_failed", {
-      stage: "config",
-      ...classifyError(e),
-    });
-    console.warn("vimimin: invalid user config, using defaults", e);
   }
 
-  const registry = new ActionRegistry();
-  registerScrollActions(registry);
-  applyLdrize(registry, siteinfos);
-  registerPageNavActions(registry);
-
-  registry.register("yank-url", () => {
-    navigator.clipboard.writeText(window.location.href).catch(() => {});
-  });
-
-  registry.register("yank-markdown", () => {
-    const text = formatMarkdownLink(document.title, window.location.href);
-    navigator.clipboard.writeText(text).catch(() => {});
-  });
-
-  registry.register("open-clipboard-url", () => {
-    navigator.clipboard
-      .readText()
-      .then((text) => {
-        const url = text.trim();
-        if (url) {
-          browser.runtime.sendMessage({ type: "tab-open", url });
-        }
-      })
-      .catch(() => {});
-  });
-
-  registry.register("reload", () => {
-    location.reload();
-  });
-
-  registry.register("go-back", () => {
-    history.back();
-  });
-
-  registry.register("go-forward", () => {
-    history.forward();
-  });
-
-  const controller = setupController(keymap, registry, diag);
+  const controller = setupController(
+    keymap,
+    createPageActions(siteinfos),
+    diag,
+  );
 
   diag.record("content.initialized", {
-    configLoaded,
+    configLoaded: stored !== null,
+    configIssues,
     scheme: classifyScheme(location.href),
   });
 
-  browser.runtime.sendMessage({ type: "get-enabled" }).then(
+  sendToBackground({ type: "get-enabled" }).then(
     (response) => {
       if (
         typeof response === "object" &&
@@ -110,7 +68,9 @@ declare const __E2E__: boolean;
   );
 
   browser.runtime.onMessage.addListener((message) => {
-    if (!isBackgroundMessage(message)) return undefined;
+    if (!isBackgroundMessage(message)) {
+      return undefined;
+    }
     if (message.type === "diag-snapshot") {
       return Promise.resolve({
         state: controller.getSnapshot(),
@@ -125,7 +85,9 @@ declare const __E2E__: boolean;
   const flush = () => void diag.flush();
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") flush();
+    if (document.visibilityState === "hidden") {
+      flush();
+    }
   });
 
   browser.storage.onChanged.addListener((changes, area) => {
@@ -141,7 +103,9 @@ declare const __E2E__: boolean;
   if (__E2E__) {
     document.documentElement.dataset.vimiminLoaded = "true";
     window.addEventListener("message", (event) => {
-      if (event.origin !== window.location.origin) return;
+      if (event.origin !== window.location.origin) {
+        return;
+      }
       if (event.data?.type === "vimimin-e2e-set-storage") {
         const items: Record<string, unknown> = event.data.items ?? {
           userConfig: event.data.config,
@@ -160,7 +124,9 @@ declare const __E2E__: boolean;
           .then((all) => {
             const data: Record<string, unknown> = {};
             for (const [k, v] of Object.entries(all)) {
-              if (k.startsWith("diag")) data[k] = v;
+              if (k.startsWith("diag")) {
+                data[k] = v;
+              }
             }
             window.postMessage(
               { type: "vimimin-e2e-diag", data, inst: diag.key },
@@ -168,15 +134,19 @@ declare const __E2E__: boolean;
             );
           });
       }
+      if (event.data?.type === "vimimin-e2e-toolbar-disable") {
+        controller.setEnabled(false, "toolbar");
+      }
       if (event.data?.type === "vimimin-e2e-record") {
-        browser.runtime
-          .sendMessage({ type: "diag-record", minutes: event.data.minutes })
-          .then((result) => {
-            window.postMessage(
-              { type: "vimimin-e2e-record-done", result },
-              window.location.origin,
-            );
-          });
+        sendToBackground({
+          type: "diag-record",
+          minutes: event.data.minutes,
+        }).then((result) => {
+          window.postMessage(
+            { type: "vimimin-e2e-record-done", result },
+            window.location.origin,
+          );
+        });
       }
     });
   }

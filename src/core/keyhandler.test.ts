@@ -1,146 +1,94 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { KeyHandler, type Timer } from "./keyhandler.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { KeyHandler } from "./keyhandler.js";
 import type { Keymap } from "./keymap.js";
 
-function createFakeTimer() {
-  const timers = new Map<number, { fn: () => void; ms: number }>();
-  let nextId = 1;
-  const timer: Timer = {
-    set(fn, ms) {
-      const id = nextId++;
-      timers.set(id, { fn, ms });
-      return id;
-    },
-    clear(id) {
-      timers.delete(id);
-    },
-  };
-  return {
-    timer,
-    fire(id: number) {
-      const entry = timers.get(id);
-      if (entry) {
-        timers.delete(id);
-        entry.fn();
-      }
-    },
-    fireAll() {
-      for (const [id, entry] of timers) {
-        timers.delete(id);
-        entry.fn();
-      }
-    },
-    get pending() {
-      return timers.size;
-    },
-  };
-}
-
-const testKeymap: Keymap = {
+const keymap: Keymap = {
   normal: {
     j: "scroll-down",
-    k: "scroll-up",
-    "g g": "scroll-to-top",
-    G: "scroll-to-bottom",
     "<C-d>": "scroll-half-page-down",
+    "g g": "scroll-to-top",
   },
-  insert: {},
-  hint: {},
-  search: {},
+};
+
+const overlapKeymap: Keymap = {
+  normal: { g: "reload", "g g": "scroll-to-top" },
 };
 
 describe("KeyHandler", () => {
-  let fakeTimer: ReturnType<typeof createFakeTimer>;
-  let handler: KeyHandler;
+  const onTimeout = vi.fn();
 
   beforeEach(() => {
-    fakeTimer = createFakeTimer();
-    handler = new KeyHandler(testKeymap, fakeTimer.timer);
+    vi.useFakeTimers();
+    onTimeout.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("resolves single-key binding immediately", () => {
-    expect(handler.feed("j", "normal")).toBe("scroll-down");
+  it("resolves a single-key binding immediately", () => {
+    const h = new KeyHandler(keymap, onTimeout);
+    expect(h.feed("j")).toBe("scroll-down");
+    expect(h.feed("<C-d>")).toBe("scroll-half-page-down");
   });
 
-  it("resolves modifier key binding immediately", () => {
-    expect(handler.feed("<C-d>", "normal")).toBe("scroll-half-page-down");
-  });
-
-  it("returns null for unbound key", () => {
-    expect(handler.feed("x", "normal")).toBeNull();
-  });
-
-  it("returns null in insert mode for normal-mode key", () => {
-    expect(handler.feed("j", "insert")).toBeNull();
+  it("returns null for an unbound key and starts over afterwards", () => {
+    const h = new KeyHandler(keymap, onTimeout);
+    expect(h.feed("x")).toBeNull();
+    expect(h.pendingLength).toBe(0);
+    expect(h.feed("j")).toBe("scroll-down");
   });
 
   describe("key sequences", () => {
-    it("buffers first key of a sequence and returns null", () => {
-      expect(handler.feed("g", "normal")).toBeNull();
-      expect(fakeTimer.pending).toBe(1);
+    it("holds the first key and resolves on the second", () => {
+      const h = new KeyHandler(keymap, onTimeout);
+      expect(h.feed("g")).toBeNull();
+      expect(h.pendingLength).toBe(1);
+      expect(h.feed("g")).toBe("scroll-to-top");
+      expect(h.pendingLength).toBe(0);
     });
 
-    it("resolves two-key sequence on second key", () => {
-      handler.feed("g", "normal");
-      expect(handler.feed("g", "normal")).toBe("scroll-to-top");
+    it("drops a sequence that cannot complete", () => {
+      const h = new KeyHandler(keymap, onTimeout);
+      h.feed("g");
+      expect(h.feed("x")).toBeNull();
+      expect(h.feed("j")).toBe("scroll-down");
     });
 
-    it("returns null when sequence prefix does not complete to a match", () => {
-      handler.feed("g", "normal");
-      expect(handler.feed("x", "normal")).toBeNull();
+    it("abandons an unbound prefix after 300ms without firing", () => {
+      const h = new KeyHandler(keymap, onTimeout);
+      h.feed("g");
+      vi.advanceTimersByTime(300);
+      expect(onTimeout).not.toHaveBeenCalled();
+      expect(h.feed("g")).toBeNull();
     });
 
-    it("resolves via timeout callback when sequence is a valid prefix that times out", () => {
-      const timeoutSpy = vi.fn();
-      handler.onTimeout = timeoutSpy;
-
-      handler.feed("g", "normal");
-      fakeTimer.fireAll();
-
-      // g alone is not a valid binding, so timeout should not fire action
-      expect(timeoutSpy).not.toHaveBeenCalled();
-    });
-
-    it("resets buffer on reset()", () => {
-      handler.feed("g", "normal");
-      handler.reset();
-      // After reset, g should start fresh
-      expect(handler.feed("g", "normal")).toBeNull();
-      expect(handler.feed("g", "normal")).toBe("scroll-to-top");
+    it("forgets the held key on reset()", () => {
+      const h = new KeyHandler(keymap, onTimeout);
+      h.feed("g");
+      h.reset();
+      expect(h.feed("g")).toBeNull();
+      expect(h.feed("g")).toBe("scroll-to-top");
     });
   });
 
   describe("single key that is also a sequence prefix", () => {
-    const keymapWithOverlap: Keymap = {
-      normal: {
-        g: "single-g",
-        "g g": "double-g",
-      },
-      insert: {},
-      hint: {},
-      search: {},
-    };
-
-    it("waits for possible longer sequence", () => {
-      const h = new KeyHandler(keymapWithOverlap, fakeTimer.timer);
-      expect(h.feed("g", "normal")).toBeNull();
+    it("resolves the longer sequence when completed in time", () => {
+      const h = new KeyHandler(overlapKeymap, onTimeout);
+      expect(h.feed("g")).toBeNull();
+      vi.advanceTimersByTime(299);
+      expect(h.feed("g")).toBe("scroll-to-top");
+      vi.runAllTimers();
+      expect(onTimeout).not.toHaveBeenCalled();
     });
 
-    it("resolves to longer sequence when completed", () => {
-      const h = new KeyHandler(keymapWithOverlap, fakeTimer.timer);
-      h.feed("g", "normal");
-      expect(h.feed("g", "normal")).toBe("double-g");
-    });
-
-    it("resolves to single-key binding on timeout", () => {
-      const timeoutSpy = vi.fn();
-      const h = new KeyHandler(keymapWithOverlap, fakeTimer.timer);
-      h.onTimeout = timeoutSpy;
-
-      h.feed("g", "normal");
-      fakeTimer.fireAll();
-
-      expect(timeoutSpy).toHaveBeenCalledWith("single-g");
+    it("fires the single-key binding once 300ms pass", () => {
+      const h = new KeyHandler(overlapKeymap, onTimeout);
+      h.feed("g");
+      vi.advanceTimersByTime(299);
+      expect(onTimeout).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(onTimeout).toHaveBeenCalledExactlyOnceWith("reload");
+      expect(h.pendingLength).toBe(0);
     });
   });
 });

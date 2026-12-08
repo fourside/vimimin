@@ -1,18 +1,22 @@
+import type { FinderName } from "../core/actions.js";
 import { fuzzyScore } from "../core/fuzzy.js";
+import {
+  type FinderEntry,
+  sendToBackground,
+  type TabInfo,
+} from "../shared/messages.js";
 import {
   removeFinder,
   showFinder,
   updateFinderList,
 } from "../ui/finder-modal.js";
 
-type FinderItem = { title: string; url: string; id?: number; active?: boolean };
-
-export type FinderSource = {
-  name: "tab" | "bookmark" | "history";
+export type FinderSource<T extends FinderEntry = FinderEntry> = {
+  name: FinderName;
   placeholder: string;
-  load(): Promise<FinderItem[]>;
-  select(item: FinderItem): void;
-  remove?(item: FinderItem): void;
+  load(): Promise<T[]>;
+  select(item: T): void;
+  remove?(item: T): void;
 };
 
 export type FinderEvents = {
@@ -21,35 +25,38 @@ export type FinderEvents = {
   onLateResponse(): void;
 };
 
-async function list(type: string, key: string): Promise<FinderItem[]> {
-  const res = (await browser.runtime.sendMessage({ type })) as
+async function list<T>(
+  type: "tab-list" | "bookmark-list" | "history-list",
+  key: string,
+): Promise<T[]> {
+  const res = (await sendToBackground({ type })) as
     | Record<string, unknown>
     | undefined;
   const items = res?.[key];
   return Array.isArray(items) ? items : [];
 }
 
-function navigate(item: FinderItem): void {
+function navigate(item: FinderEntry): void {
   location.href = item.url;
 }
 
-export const FINDER_SOURCES: Record<string, FinderSource> = {
-  "tab-finder": {
-    name: "tab",
-    placeholder: "Search tabs...",
-    load: () => list("tab-list", "tabs"),
-    select: (item) =>
-      browser.runtime.sendMessage({ type: "tab-switch", tabId: item.id }),
-    remove: (item) =>
-      browser.runtime.sendMessage({ type: "tab-close", tabId: item.id }),
-  },
-  "bookmark-finder": {
+const tabSource: FinderSource<TabInfo> = {
+  name: "tab",
+  placeholder: "Search tabs...",
+  load: () => list("tab-list", "tabs"),
+  select: (item) => sendToBackground({ type: "tab-switch", tabId: item.id }),
+  remove: (item) => sendToBackground({ type: "tab-close", tabId: item.id }),
+};
+
+export const FINDER_SOURCES: Record<FinderName, FinderSource> = {
+  tab: tabSource,
+  bookmark: {
     name: "bookmark",
     placeholder: "Search bookmarks...",
     load: () => list("bookmark-list", "bookmarks"),
     select: navigate,
   },
-  "history-finder": {
+  history: {
     name: "history",
     placeholder: "Search history...",
     load: () => list("history-list", "history"),
@@ -58,8 +65,8 @@ export const FINDER_SOURCES: Record<string, FinderSource> = {
 };
 
 export class FinderSession {
-  private items: FinderItem[] = [];
-  private filtered: FinderItem[] = [];
+  private items: FinderEntry[] = [];
+  private filtered: FinderEntry[] = [];
   private selectedIndex = 0;
   private closed = false;
   shown = false;
@@ -71,11 +78,11 @@ export class FinderSession {
   ) {}
 
   async start(): Promise<void> {
-    let items: FinderItem[];
+    let items: FinderEntry[];
     try {
       items = await this.source.load();
     } catch (e) {
-      this.destroy();
+      this.close();
       this.events.onFetchFailed(e);
       return;
     }
@@ -92,7 +99,7 @@ export class FinderSession {
       onMoveUp: () => this.move(-1),
       onMoveDown: () => this.move(1),
       onDelete: remove && (() => this.removeSelected(remove)),
-      onClose: () => this.destroy(),
+      onClose: () => this.close(),
     });
     this.shown = true;
     this.render();
@@ -120,20 +127,26 @@ export class FinderSession {
 
   private move(delta: number): void {
     const n = this.filtered.length;
-    if (n === 0) return;
+    if (n === 0) {
+      return;
+    }
     this.selectedIndex = (this.selectedIndex + delta + n) % n;
     this.render();
   }
 
   private select(): void {
     const item = this.filtered[this.selectedIndex];
-    if (item) this.source.select(item);
-    this.destroy();
+    if (item) {
+      this.source.select(item);
+    }
+    this.close();
   }
 
-  private removeSelected(remove: (item: FinderItem) => void): void {
+  private removeSelected(remove: (item: FinderEntry) => void): void {
     const item = this.filtered[this.selectedIndex];
-    if (!item) return;
+    if (!item) {
+      return;
+    }
     remove(item);
     this.items = this.items.filter((i) => i !== item);
     this.filtered = this.filtered.filter((i) => i !== item);
@@ -148,8 +161,10 @@ export class FinderSession {
     updateFinderList(this.filtered, this.selectedIndex);
   }
 
-  destroy(): void {
-    if (this.closed) return;
+  close(): void {
+    if (this.closed) {
+      return;
+    }
     this.closed = true;
     removeFinder();
     this.onClose();

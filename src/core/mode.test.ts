@@ -1,56 +1,55 @@
 import { describe, expect, it } from "vitest";
-import { nextMode } from "./mode.js";
+import { type ModeEvent, type ModeState, nextState } from "./mode.js";
 
-describe("nextMode", () => {
-  describe("normal mode", () => {
-    it("transitions to insert on focus-input", () => {
-      expect(nextMode("normal", "focus-input")).toBe("insert");
-    });
+type State = ModeState<string, string>;
+const next = (state: State, event: ModeEvent<string, string>) =>
+  nextState(state, event);
 
-    it("stays normal on escape", () => {
-      expect(nextMode("normal", "escape")).toBe("normal");
-    });
+const normal: State = { mode: "normal" };
+const insert: State = { mode: "insert" };
+const hint: State = { mode: "hint", session: "h1" };
+const search: State = { mode: "search", session: "s1" };
 
-    it("transitions to hint on enter-hint", () => {
-      expect(nextMode("normal", "enter-hint")).toBe("hint");
-    });
-
-    it("transitions to search on enter-search", () => {
-      expect(nextMode("normal", "enter-search")).toBe("search");
-    });
+describe("nextState", () => {
+  it("enters insert, hint and search from normal", () => {
+    expect(next(normal, { type: "focus-input" })).toEqual(insert);
+    expect(next(normal, { type: "enter-hint", session: "h1" })).toEqual(hint);
+    expect(next(normal, { type: "enter-search", session: "s1" })).toEqual(
+      search,
+    );
   });
 
-  describe("insert mode", () => {
-    it("stays insert on focus-input", () => {
-      expect(nextMode("insert", "focus-input")).toBe("insert");
-    });
-
-    it("transitions to normal on escape", () => {
-      expect(nextMode("insert", "escape")).toBe("normal");
-    });
-
-    it("transitions to normal on blur-input", () => {
-      expect(nextMode("insert", "blur-input")).toBe("normal");
-    });
+  it("leaves insert on escape or blur, and ignores other events", () => {
+    expect(next(insert, { type: "escape" })).toEqual(normal);
+    expect(next(insert, { type: "blur-input" })).toEqual(normal);
+    expect(next(insert, { type: "enter-hint", session: "h1" })).toEqual(insert);
   });
 
-  describe("hint mode", () => {
-    it("transitions to normal on escape", () => {
-      expect(nextMode("hint", "escape")).toBe("normal");
-    });
-
-    it("transitions to normal on hint-complete", () => {
-      expect(nextMode("hint", "hint-complete")).toBe("normal");
-    });
+  it("keeps hint and search while an input gains focus", () => {
+    expect(next(hint, { type: "focus-input" })).toEqual(hint);
+    expect(next(search, { type: "focus-input" })).toEqual(search);
   });
 
-  describe("search mode", () => {
-    it("transitions to normal on escape", () => {
-      expect(nextMode("search", "escape")).toBe("normal");
-    });
+  it("leaves hint on escape or completion", () => {
+    expect(next(hint, { type: "escape" })).toEqual(normal);
+    expect(next(hint, { type: "hint-complete" })).toEqual(normal);
+  });
 
-    it("transitions to normal on search-complete", () => {
-      expect(nextMode("search", "search-complete")).toBe("normal");
-    });
+  it("leaves search only when its own session completes", () => {
+    expect(next(search, { type: "search-complete", session: "s1" })).toEqual(
+      normal,
+    );
+    expect(next(search, { type: "search-complete", session: "old" })).toEqual(
+      search,
+    );
+    expect(next(search, { type: "escape" })).toEqual(normal);
+  });
+
+  it("ignores blur and completion events in normal mode", () => {
+    expect(next(normal, { type: "blur-input" })).toEqual(normal);
+    expect(next(normal, { type: "hint-complete" })).toEqual(normal);
+    expect(next(normal, { type: "search-complete", session: "s1" })).toEqual(
+      normal,
+    );
   });
 });

@@ -14,8 +14,9 @@ function ev(
 describe("EventRing", () => {
   it("keeps at most maxEvents, counting evictions", () => {
     const ring = new EventRing({ maxEvents: 3, maxPinned: 4 });
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 5; i++) {
       ring.push(ev("binding.unmatched", { seqLen: i }));
+    }
     expect(ring.getEvents().map((e) => e.f.seqLen)).toEqual([2, 3, 4]);
     expect(ring.evicted).toBe(2);
   });

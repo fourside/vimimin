@@ -17,15 +17,21 @@ async function applyE2EFault(type: string): Promise<void> {
   const fault = e2eFault as
     | { type?: unknown; mode?: unknown; ms?: unknown }
     | undefined;
-  if (!fault || fault.type !== type) return;
-  if (fault.mode === "fail") throw new Error("e2e: injected failure");
+  if (!fault || fault.type !== type) {
+    return;
+  }
+  if (fault.mode === "fail") {
+    throw new Error("e2e: injected failure");
+  }
   if (fault.mode === "delay" && typeof fault.ms === "number") {
     await new Promise((r) => setTimeout(r, fault.ms as number));
   }
 }
 
 function withE2EFault<T>(type: string, run: () => Promise<T>): Promise<T> {
-  if (!__E2E__) return run();
+  if (!__E2E__) {
+    return run();
+  }
   return applyE2EFault(type).then(run);
 }
 
@@ -195,7 +201,9 @@ browser.commands.onCommand.addListener((command, tab) => {
 });
 
 browser.runtime.onMessage.addListener((message, sender) => {
-  if (!isContentMessage(message)) return;
+  if (!isContentMessage(message)) {
+    return;
+  }
   return handleMessage(message, sender);
 });
 
@@ -208,7 +216,9 @@ function handleMessage(
 
   switch (message.type) {
     case "get-enabled":
-      if (tabId === undefined) return;
+      if (tabId === undefined) {
+        return;
+      }
       return withE2EFault("get-enabled", () => getEnabled(tabId, url)).then(
         async (res) => {
           await updateIcon(tabId, res.enabled);
@@ -216,7 +226,9 @@ function handleMessage(
         },
       );
     case "set-enabled":
-      if (tabId === undefined) return;
+      if (tabId === undefined) {
+        return;
+      }
       return browser.storage.session
         .set({ [storageKey(tabId)]: message.enabled })
         .then(() => updateIcon(tabId, message.enabled));
@@ -226,7 +238,9 @@ function handleMessage(
       return tabPrev() as Promise<unknown>;
     case "tab-close": {
       const closeId = message.tabId ?? tabId;
-      if (closeId === undefined) return;
+      if (closeId === undefined) {
+        return;
+      }
       return tabClose(closeId) as Promise<unknown>;
     }
     case "tab-restore":
@@ -246,7 +260,9 @@ function handleMessage(
     case "bookmark-toggle": {
       const toggleUrl = sender.tab?.url;
       const toggleTitle = sender.tab?.title ?? "";
-      if (!toggleUrl) return;
+      if (!toggleUrl) {
+        return;
+      }
       return bookmarkToggle(toggleUrl, toggleTitle) as Promise<unknown>;
     }
     case "history-list":
@@ -263,7 +279,9 @@ browser.tabs.onRemoved.addListener((tabId) => {
 });
 
 browser.action.onClicked.addListener(async (tab) => {
-  if (tab.id === undefined) return;
+  if (tab.id === undefined) {
+    return;
+  }
   const url = tab.url ?? "";
   const res = await toggleEnabled(tab.id, url);
   await updateIcon(tab.id, res.enabled);

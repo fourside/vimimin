@@ -81,7 +81,7 @@ describe("classifyScheme", () => {
 });
 
 describe("randomId", () => {
-  it("returns hex of the requested length", () => {
+  it("returns two hex digits per requested byte", () => {
     expect(randomId(4)).toMatch(/^[0-9a-f]{8}$/);
   });
 });

@@ -3,7 +3,9 @@ const SCORE_START_BONUS = 10;
 const SCORE_MATCH = 1;
 
 export function fuzzyScore(query: string, target: string): number {
-  if (query === "") return 0;
+  if (query === "") {
+    return 0;
+  }
 
   const lowerQuery = query.toLowerCase();
   const lowerTarget = target.toLowerCase();
@@ -12,7 +14,9 @@ export function fuzzyScore(query: string, target: string): number {
   let consecutive = 0;
 
   for (let i = 0; i < lowerTarget.length; i++) {
-    if (queryIndex >= lowerQuery.length) break;
+    if (queryIndex >= lowerQuery.length) {
+      break;
+    }
 
     if (lowerTarget[i] === lowerQuery[queryIndex]) {
       score += SCORE_MATCH;

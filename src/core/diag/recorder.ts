@@ -50,7 +50,9 @@ export class DiagRecorder implements Diag {
   }
 
   record(type: DiagEventType, fields: Record<string, unknown> = {}): void {
-    if (!this.enabled) return;
+    if (!this.enabled) {
+      return;
+    }
     this.ring.push({
       ctx: this.opts.ctx,
       seq: ++this.seq,
@@ -89,7 +91,9 @@ export class DiagRecorder implements Diag {
 
   async flush(): Promise<void> {
     clearTimeout(this.timer);
-    if (!this.enabled || this.dirtySince === null) return;
+    if (!this.enabled || this.dirtySince === null) {
+      return;
+    }
     this.dirtySince = null;
     await this.opts.storage
       .set({ [this.opts.key]: this.snapshot() })
@@ -97,7 +101,9 @@ export class DiagRecorder implements Diag {
   }
 
   private markDirty(): void {
-    if (!this.enabled) return;
+    if (!this.enabled) {
+      return;
+    }
     const t = this.now();
     this.dirtySince ??= t;
     clearTimeout(this.timer);

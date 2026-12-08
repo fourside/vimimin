@@ -1,4 +1,3 @@
-import type { ActionRegistry } from "../../core/action-registry.js";
 import { findItemScroll } from "../../core/ldrize.js";
 import type { Siteinfo } from "../../core/siteinfo.js";
 import { findSiteinfo } from "../../core/siteinfo.js";
@@ -6,12 +5,15 @@ import { findSiteinfo } from "../../core/siteinfo.js";
 const THRESHOLD = 5;
 const CACHE_TTL_MS = 2000;
 
-export function applyLdrize(
-  registry: ActionRegistry,
-  siteinfos?: readonly Siteinfo[],
-): void {
+export type ItemScroller = (direction: "next" | "prev") => boolean;
+
+export function createItemScroller(
+  siteinfos: readonly Siteinfo[],
+): ItemScroller | undefined {
   const siteinfo = findSiteinfo(window.location.href, siteinfos);
-  if (!siteinfo) return;
+  if (!siteinfo) {
+    return undefined;
+  }
 
   const { selector } = siteinfo;
   let cachedElements: NodeListOf<Element> | undefined;
@@ -30,36 +32,22 @@ export function applyLdrize(
     return cachedElements;
   }
 
-  const originalDown = registry.get("scroll-down");
-  const originalUp = registry.get("scroll-up");
-
-  registry.register("scroll-down", () => {
+  return (direction) => {
     const elements = getElements();
     if (!elements) {
-      originalDown?.();
-      return;
+      return false;
     }
     const rects = Array.from(elements, (el) => el.getBoundingClientRect());
-    const delta = findItemScroll(rects, window.innerHeight, THRESHOLD, "next");
-    if (delta !== undefined) {
-      window.scrollBy(0, delta);
-    } else {
-      originalDown?.();
+    const delta = findItemScroll(
+      rects,
+      window.innerHeight,
+      THRESHOLD,
+      direction,
+    );
+    if (delta === undefined) {
+      return false;
     }
-  });
-
-  registry.register("scroll-up", () => {
-    const elements = getElements();
-    if (!elements) {
-      originalUp?.();
-      return;
-    }
-    const rects = Array.from(elements, (el) => el.getBoundingClientRect());
-    const delta = findItemScroll(rects, window.innerHeight, THRESHOLD, "prev");
-    if (delta !== undefined) {
-      window.scrollBy(0, delta);
-    } else {
-      originalUp?.();
-    }
-  });
+    window.scrollBy(0, delta);
+    return true;
+  };
 }

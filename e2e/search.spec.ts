@@ -46,7 +46,6 @@ test.describe("search mode tests", () => {
     await page.keyboard.press("/");
     const input = page.locator("#vimimin-search-bar input");
     await input.pressSequentially("fox");
-    // We're at 1/3, Shift+Enter goes prev → wraps to 3/3
     await page.keyboard.press("Shift+Enter");
     const counter = page.locator("#vimimin-search-bar span:last-child");
     await expect(counter).toHaveText("3/3");

@@ -37,7 +37,9 @@ export function showHints(
   for (let i = 0; i < targets.length; i++) {
     const target = targets[i];
     const label = labels[i];
-    if (!target || !label) continue;
+    if (!target || !label) {
+      continue;
+    }
 
     const rect = target.getBoundingClientRect();
     const span = document.createElement("span");
@@ -53,7 +55,9 @@ export function showHints(
 
 export function updateHintVisibility(activeLabels: readonly string[]): void {
   const container = document.getElementById(CONTAINER_ID);
-  if (!container) return;
+  if (!container) {
+    return;
+  }
 
   const activeSet = new Set(activeLabels);
   for (const span of container.children) {
@@ -66,10 +70,14 @@ export function updateHintVisibility(activeLabels: readonly string[]): void {
 
 export function highlightHintInput(input: string): void {
   const container = document.getElementById(CONTAINER_ID);
-  if (!container) return;
+  if (!container) {
+    return;
+  }
 
   for (const span of container.children) {
-    if (!(span instanceof HTMLElement)) continue;
+    if (!(span instanceof HTMLElement)) {
+      continue;
+    }
     const label = span.dataset.hintLabel ?? "";
     if (label.startsWith(input) && input.length > 0) {
       const matched = label.slice(0, input.length);

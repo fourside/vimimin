@@ -25,10 +25,18 @@ const MODIFIER_KEYS = new Set([
 ]);
 
 export function toKeyNotation(e: KeyLike): string | null {
-  if (MODIFIER_KEYS.has(e.key)) return null;
+  if (MODIFIER_KEYS.has(e.key)) {
+    return null;
+  }
   const altGraph = e.getModifierState?.("AltGraph") ?? false;
-  if (altGraph) return e.key;
-  if (e.altKey || e.metaKey) return null;
-  if (e.ctrlKey && e.key.length === 1) return `<C-${e.key}>`;
+  if (altGraph) {
+    return e.key;
+  }
+  if (e.altKey || e.metaKey) {
+    return null;
+  }
+  if (e.ctrlKey && e.key.length === 1) {
+    return `<C-${e.key}>`;
+  }
   return e.key;
 }

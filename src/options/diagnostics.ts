@@ -7,6 +7,7 @@ import {
   parseSettings,
   SETTINGS_KEY,
 } from "../core/diag/retention.js";
+import { sendToBackground } from "../shared/messages.js";
 
 declare const __BUILD_ID__: string;
 
@@ -40,7 +41,9 @@ async function render(): Promise<void> {
       return li;
     }),
   );
-  if (incidents.length === 0) listEl.textContent = "No records.";
+  if (incidents.length === 0) {
+    listEl.textContent = "No records.";
+  }
 }
 
 async function exportAll(): Promise<void> {
@@ -72,7 +75,9 @@ export async function setupDiagnostics(): Promise<void> {
   enabledBox.addEventListener("change", async () => {
     const enabled = enabledBox.checked;
     await browser.storage.local.set({ [SETTINGS_KEY]: { enabled } });
-    if (!enabled) await removeByPrefix([CONTENT_LOG_PREFIX, BG_LOG_PREFIX]);
+    if (!enabled) {
+      await removeByPrefix([CONTENT_LOG_PREFIX, BG_LOG_PREFIX]);
+    }
     showStatus(
       enabled ? "Diagnostics enabled." : "Diagnostics disabled; logs cleared.",
       "success",
@@ -80,18 +85,23 @@ export async function setupDiagnostics(): Promise<void> {
   });
 
   el("diag-retro").addEventListener("click", async () => {
-    const res = (await browser.runtime.sendMessage({
+    const res = (await sendToBackground({
       type: "diag-record",
       minutes: Number(minutesInput.value),
     })) as { status?: string } | undefined;
-    if (res?.status === "ok") showStatus("Record created.", "success");
-    else showStatus(`Could not create a record (${res?.status}).`, "error");
+    if (res?.status === "ok") {
+      showStatus("Record created.", "success");
+    } else {
+      showStatus(`Could not create a record (${res?.status}).`, "error");
+    }
   });
 
   el("diag-export-all").addEventListener("click", () => void exportAll());
 
   el("diag-delete-all").addEventListener("click", async () => {
-    if (!confirm("Delete all diagnostic records and logs?")) return;
+    if (!confirm("Delete all diagnostic records and logs?")) {
+      return;
+    }
     await removeByPrefix([INCIDENT_PREFIX, CONTENT_LOG_PREFIX, BG_LOG_PREFIX]);
     showStatus("All records and logs deleted.", "success");
   });

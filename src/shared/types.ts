@@ -1,13 +1,6 @@
-export type Mode = "normal" | "insert" | "hint" | "search";
+export const MODES = ["normal", "insert", "hint", "search"] as const;
 
-export type ModeEvent =
-  | "focus-input"
-  | "blur-input"
-  | "escape"
-  | "enter-hint"
-  | "hint-complete"
-  | "enter-search"
-  | "search-complete";
+export type Mode = (typeof MODES)[number];
 
 export type HintActionType =
   | "click"

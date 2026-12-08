@@ -52,7 +52,7 @@ jobs:
         run: npx playwright install-deps firefox
 
       - name: E2E tests
-        run: xvfb-run npm run test:e2e
+        run: npm run test:e2e
 
   release:
     needs: ci

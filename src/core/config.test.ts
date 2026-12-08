@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { mergeKeymap, mergeSiteinfos, validateConfig } from "./config.js";
+import { mergeKeymap, mergeSiteinfos, parseConfig } from "./config.js";
 import type { Keymap } from "./keymap.js";
 import type { Siteinfo } from "./siteinfo.js";
 
 const baseKeymap: Keymap = {
   normal: { j: "scroll-down", k: "scroll-up", "g t": "tab-next" },
-  insert: {},
-  hint: {},
-  search: {},
 };
 
 describe("mergeKeymap", () => {
@@ -16,14 +13,14 @@ describe("mergeKeymap", () => {
   });
 
   it("overrides existing binding", () => {
-    const result = mergeKeymap(baseKeymap, { normal: { j: "custom-action" } });
-    expect(result.normal.j).toBe("custom-action");
+    const result = mergeKeymap(baseKeymap, { normal: { j: "reload" } });
+    expect(result.normal.j).toBe("reload");
     expect(result.normal.k).toBe("scroll-up");
   });
 
   it("adds new binding", () => {
-    const result = mergeKeymap(baseKeymap, { normal: { x: "new-action" } });
-    expect(result.normal.x).toBe("new-action");
+    const result = mergeKeymap(baseKeymap, { normal: { x: "go-back" } });
+    expect(result.normal.x).toBe("go-back");
     expect(result.normal.j).toBe("scroll-down");
   });
 
@@ -34,7 +31,7 @@ describe("mergeKeymap", () => {
   });
 
   it("does not mutate base keymap", () => {
-    mergeKeymap(baseKeymap, { normal: { j: "changed" } });
+    mergeKeymap(baseKeymap, { normal: { j: "reload" } });
     expect(baseKeymap.normal.j).toBe("scroll-down");
   });
 });
@@ -71,56 +68,66 @@ describe("mergeSiteinfos", () => {
   });
 });
 
-describe("validateConfig", () => {
-  it("accepts empty object", () => {
-    expect(validateConfig({})).toEqual({});
-  });
-
-  it("accepts valid keymap", () => {
-    const config = validateConfig({
-      keymap: { normal: { j: "scroll-down" } },
-    });
-    expect(config.keymap).toEqual({ normal: { j: "scroll-down" } });
-  });
-
-  it("accepts valid siteinfo", () => {
-    const config = validateConfig({
+describe("parseConfig", () => {
+  it("accepts a valid config without issues", () => {
+    const value = {
+      keymap: { normal: { j: "scroll-down", k: "" } },
       siteinfo: [{ pattern: "x.com", selector: "article" }],
+    };
+    expect(parseConfig(value)).toEqual({ config: value, issues: [] });
+  });
+
+  it("reports a non-object config", () => {
+    for (const value of ["string", null, []]) {
+      expect(parseConfig(value)).toEqual({
+        config: {},
+        issues: ["Config must be a JSON object"],
+      });
+    }
+  });
+
+  it("drops invalid keymap entries and keeps valid ones", () => {
+    const { config, issues } = parseConfig({
+      keymap: {
+        normal: { j: "scroll-to-bottom", x: "scrol-down", y: 123 },
+        insert: {},
+      },
+    });
+    expect(config.keymap).toEqual({ normal: { j: "scroll-to-bottom" } });
+    expect(issues).toEqual([
+      "Invalid mode in keymap: insert",
+      "Unknown action in keymap: scrol-down",
+      'keymap value for "y" must be a string',
+    ]);
+  });
+
+  it("reports a keymap that is not an object", () => {
+    expect(parseConfig({ keymap: [] })).toEqual({
+      config: { keymap: undefined },
+      issues: ["keymap must be an object"],
+    });
+  });
+
+  it("drops invalid siteinfo entries and keeps valid ones", () => {
+    const { config, issues } = parseConfig({
+      siteinfo: [
+        { pattern: "x.com", selector: "article" },
+        { pattern: "y.com" },
+        { pattern: "z.com", selector: " " },
+      ],
     });
     expect(config.siteinfo).toEqual([
       { pattern: "x.com", selector: "article" },
     ]);
+    expect(issues).toEqual([
+      "Each siteinfo entry must have pattern and selector strings",
+      "siteinfo selector must not be empty",
+    ]);
   });
 
-  it("throws for non-object", () => {
-    expect(() => validateConfig("string")).toThrow(
-      "Config must be a JSON object",
-    );
-    expect(() => validateConfig(null)).toThrow("Config must be a JSON object");
-    expect(() => validateConfig([])).toThrow("Config must be a JSON object");
-  });
-
-  it("throws for invalid mode", () => {
-    expect(() => validateConfig({ keymap: { bad: {} } })).toThrow(
-      "Invalid mode",
-    );
-  });
-
-  it("throws for non-string keymap value", () => {
-    expect(() => validateConfig({ keymap: { normal: { j: 123 } } })).toThrow(
-      "keymap values must be strings",
-    );
-  });
-
-  it("throws for non-array siteinfo", () => {
-    expect(() => validateConfig({ siteinfo: "bad" })).toThrow(
+  it("reports siteinfo that is not an array", () => {
+    expect(parseConfig({ siteinfo: "bad" }).issues).toEqual([
       "siteinfo must be an array",
-    );
-  });
-
-  it("throws for siteinfo entry missing fields", () => {
-    expect(() => validateConfig({ siteinfo: [{ pattern: "x" }] })).toThrow(
-      "must have pattern and selector strings",
-    );
+    ]);
   });
 });

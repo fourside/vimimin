@@ -89,6 +89,9 @@ describe("diag-record", () => {
     expect(isContentMessage({ type: "diag-record" })).toBe(true);
     expect(isContentMessage({ type: "diag-record", minutes: 30 })).toBe(true);
     expect(isContentMessage({ type: "diag-record", minutes: -1 })).toBe(false);
+    expect(
+      isContentMessage({ type: "diag-record", minutes: Number("1e400") }),
+    ).toBe(false);
     expect(isContentMessage({ type: "diag-record", minutes: "30" })).toBe(
       false,
     );

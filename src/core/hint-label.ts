@@ -1,7 +1,9 @@
 const HINT_CHARS = "asdfghjkl";
 
 export function generateLabels(count: number): string[] {
-  if (count <= 0) return [];
+  if (count <= 0) {
+    return [];
+  }
 
   const base = HINT_CHARS.length;
   let length = 1;

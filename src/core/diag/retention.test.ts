@@ -42,9 +42,15 @@ describe("listLogs / listIncidents", () => {
 describe("selectKeysToPrune", () => {
   it("keeps the newest logs and incidents of each kind", () => {
     const dump: Record<string, unknown> = { userConfig: {} };
-    for (let i = 0; i < 45; i++) dump[`diag:c:${i}`] = log(i);
-    for (let i = 0; i < 25; i++) dump[`diag:bg:${i}`] = log(i);
-    for (let i = 0; i < 12; i++) dump[`diag:inc:${i}`] = { createdAt: i };
+    for (let i = 0; i < 45; i++) {
+      dump[`diag:c:${i}`] = log(i);
+    }
+    for (let i = 0; i < 25; i++) {
+      dump[`diag:bg:${i}`] = log(i);
+    }
+    for (let i = 0; i < 12; i++) {
+      dump[`diag:inc:${i}`] = { createdAt: i };
+    }
     const removed = selectKeysToPrune(dump);
     expect(removed.filter((k) => k.startsWith("diag:c:"))).toHaveLength(5);
     expect(removed.filter((k) => k.startsWith("diag:bg:"))).toHaveLength(5);

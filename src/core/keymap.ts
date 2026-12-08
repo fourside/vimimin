@@ -1,9 +1,8 @@
-import type { Mode } from "../shared/types.js";
+import type { ActionName } from "./actions.js";
 
-/** Maps a key (or key sequence joined by " ") to an action name. */
-export type KeyBindings = Record<string, string>;
+export type KeyBindings = Record<string, ActionName>;
 
-export type Keymap = Record<Mode, KeyBindings>;
+export type Keymap = { normal: KeyBindings };
 
 export const defaultKeymap: Keymap = {
   normal: {
@@ -44,7 +43,4 @@ export const defaultKeymap: Keymap = {
     "[ [": "prev-page",
     "] ]": "next-page",
   },
-  insert: {},
-  hint: {},
-  search: {},
 };

@@ -114,7 +114,9 @@ test.describe("modifier keys", () => {
         const seen: boolean[] = [];
         Object.defineProperty(window, "__prevented", { value: seen });
         window.addEventListener("keydown", (e) => {
-          if (e.key === "j") seen.push(e.defaultPrevented);
+          if (e.key === "j") {
+            seen.push(e.defaultPrevented);
+          }
         });
       });
       await page.keyboard.press(combo);
@@ -158,7 +160,9 @@ test.describe("LDRize", () => {
   }
 
   test("j moves to the next item each time", async ({ page }) => {
-    for (let i = 0; i < 6; i++) await page.keyboard.press("j");
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("j");
+    }
     const start = await centered(page);
     expect(await scrollY(page)).toBeGreaterThan(0);
     for (let i = 1; i <= 3; i++) {
@@ -168,7 +172,9 @@ test.describe("LDRize", () => {
   });
 
   test("k moves to the previous item each time", async ({ page }) => {
-    for (let i = 0; i < 10; i++) await page.keyboard.press("j");
+    for (let i = 0; i < 10; i++) {
+      await page.keyboard.press("j");
+    }
     const start = await centered(page);
     for (let i = 1; i <= 3; i++) {
       await page.keyboard.press("k");

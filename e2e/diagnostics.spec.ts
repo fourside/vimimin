@@ -142,7 +142,9 @@ test.describe("diagnostics", () => {
     await page.evaluate(() =>
       document.getElementById("vimimin-tab-finder")?.remove(),
     );
-    for (let i = 0; i < 5; i++) await page.keyboard.press("j");
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press("j");
+    }
 
     await page.keyboard.press("Escape");
     await page.keyboard.press("j");
@@ -188,9 +190,7 @@ test.describe("diagnostics", () => {
     const log = await ownLog(page);
     await setStorageItems(page, { userConfig: {} });
     expect(
-      log.events.find((e) => e.type === "content.init_failed")?.f,
-    ).toMatchObject({
-      stage: "config",
-    });
+      log.events.find((e) => e.type === "content.initialized")?.f,
+    ).toMatchObject({ configLoaded: true, configIssues: 1 });
   });
 });

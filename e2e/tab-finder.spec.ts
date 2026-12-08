@@ -1,4 +1,23 @@
+import type { BrowserContext, Page } from "@playwright/test";
 import { expect, openFixture, test } from "./helpers/extension.js";
+
+async function openFinderWithTwoTabs(
+  page: Page,
+  extensionContext: BrowserContext,
+) {
+  await openFixture(page, "scroll-test.html");
+  const [page2] = await Promise.all([
+    extensionContext.waitForEvent("page"),
+    page.evaluate(() =>
+      window.open("http://localhost:8932/search-test.html", "_blank"),
+    ),
+  ]);
+  await page2.waitForSelector("html[data-vimimin-loaded]", { timeout: 5000 });
+  await page2.keyboard.press("t");
+  const items = page2.locator("#vimimin-tab-finder ul li");
+  await expect(items.nth(1)).toBeVisible();
+  return { page2, items };
+}
 
 test.describe("tab-finder tests", () => {
   test("b opens tab-finder modal", async ({ page }) => {
@@ -47,29 +66,13 @@ test.describe("tab-finder tests", () => {
     page,
     extensionContext,
   }) => {
-    await openFixture(page, "scroll-test.html");
-
-    // Open a second tab in the same window via window.open
-    const [page2] = await Promise.all([
-      extensionContext.waitForEvent("page"),
-      page.evaluate(() =>
-        window.open("http://localhost:8932/search-test.html", "_blank"),
-      ),
-    ]);
-    await page2.waitForSelector("html[data-vimimin-loaded]", {
-      timeout: 5000,
-    });
-
-    // Open tab-finder on page2
-    await page2.keyboard.press("t");
-    const items = page2.locator("#vimimin-tab-finder ul li");
-    // Wait for tab list to be populated (at least 2 tabs)
-    await expect(items.nth(1)).toBeVisible();
+    const { page2, items } = await openFinderWithTwoTabs(
+      page,
+      extensionContext,
+    );
 
     const input = page2.locator("#vimimin-tab-finder input");
-    // Type a query that matches only the scroll page's title
     await input.fill("Scroll");
-    // Wait for filter to reduce list to 1 item
     await expect(items).toHaveCount(1);
 
     await page2.keyboard.press("Escape");
@@ -80,24 +83,12 @@ test.describe("tab-finder tests", () => {
     page,
     extensionContext,
   }) => {
-    await openFixture(page, "scroll-test.html");
-
-    const [page2] = await Promise.all([
-      extensionContext.waitForEvent("page"),
-      page.evaluate(() =>
-        window.open("http://localhost:8932/search-test.html", "_blank"),
-      ),
-    ]);
-    await page2.waitForSelector("html[data-vimimin-loaded]", {
-      timeout: 5000,
-    });
-
-    await page2.keyboard.press("t");
-    const items = page2.locator("#vimimin-tab-finder ul li");
-    await expect(items.nth(1)).toBeVisible();
+    const { page2, items } = await openFinderWithTwoTabs(
+      page,
+      extensionContext,
+    );
     const countBefore = await items.count();
 
-    // Close the first (selected) tab in the list
     await page2.keyboard.press("Control+d");
     await expect(items).toHaveCount(countBefore - 1);
 
@@ -106,27 +97,13 @@ test.describe("tab-finder tests", () => {
   });
 
   test("ArrowDown moves selection", async ({ page, extensionContext }) => {
-    await openFixture(page, "scroll-test.html");
-
-    // Open a second tab in the same window via window.open
-    const [page2] = await Promise.all([
-      extensionContext.waitForEvent("page"),
-      page.evaluate(() =>
-        window.open("http://localhost:8932/search-test.html", "_blank"),
-      ),
-    ]);
-    await page2.waitForSelector("html[data-vimimin-loaded]", {
-      timeout: 5000,
-    });
-
-    await page2.keyboard.press("t");
-    const items = page2.locator("#vimimin-tab-finder ul li");
-    // Wait for at least 2 items to appear
-    await expect(items.nth(1)).toBeVisible();
+    const { page2, items } = await openFinderWithTwoTabs(
+      page,
+      extensionContext,
+    );
 
     await page2.keyboard.press("ArrowDown");
 
-    // After ArrowDown, second item should be selected (border-left-color set)
     const secondLi = items.nth(1);
     await expect(secondLi).toHaveCSS("border-left-color", "rgb(233, 69, 96)");
 

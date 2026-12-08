@@ -34,8 +34,12 @@ export function describeFocus(): {
   editable: boolean;
 } {
   const el = document.activeElement;
-  if (!el) return { kind: "none", editable: false };
-  if (el === document.body) return { kind: "body", editable: false };
+  if (!el) {
+    return { kind: "none", editable: false };
+  }
+  if (el === document.body) {
+    return { kind: "body", editable: false };
+  }
   if (UI_IDS.some((id) => document.getElementById(id)?.contains(el))) {
     return { kind: "vimimin-ui", editable: true };
   }

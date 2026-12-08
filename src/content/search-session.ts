@@ -43,7 +43,9 @@ export class SearchSession {
     let count = this.highlighter.count;
     if (count === 0) {
       count = this.highlighter.highlight(this.query);
-      if (count === 0) return;
+      if (count === 0) {
+        return;
+      }
       this.currentIndex = delta === 1 ? 0 : count - 1;
     } else {
       this.currentIndex = (this.currentIndex + delta + count) % count;

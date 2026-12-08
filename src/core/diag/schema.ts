@@ -1,5 +1,7 @@
 import { CONTENT_MESSAGE_TYPES } from "../../shared/messages.js";
-import { defaultKeymap } from "../keymap.js";
+import { MODES } from "../../shared/types.js";
+import { ACTION_NAMES } from "../actions.js";
+import { MODE_EVENT_TYPES } from "../mode.js";
 
 export type FieldValue = string | number | boolean | null;
 
@@ -12,8 +14,6 @@ export type DiagEvent = {
   count?: number;
   lastT?: number;
 };
-
-const MODES = ["normal", "insert", "hint", "search"] as const;
 
 export const SCHEMES = [
   "http",
@@ -64,14 +64,7 @@ export const FOCUS_KINDS = [
 
 type FieldSpec = "num" | "bool" | "stack" | readonly string[];
 
-const ACTION = [
-  ...Object.values(defaultKeymap.normal),
-  "hint-click",
-  "hint-new-tab",
-  "hint-copy-url",
-  "hint-copy-text",
-  "hint-copy-markdown",
-];
+const ACTION = ACTION_NAMES;
 const FINDER = ["tab", "bookmark", "history"];
 const ERR = {
   errClass: ERR_CLASSES,
@@ -80,8 +73,12 @@ const ERR = {
 } as const;
 
 const EVENT_SPECS = {
-  "content.initialized": { configLoaded: "bool", scheme: SCHEMES },
-  "content.init_failed": { stage: ["config", "enabled-state"], ...ERR },
+  "content.initialized": {
+    configLoaded: "bool",
+    configIssues: "num",
+    scheme: SCHEMES,
+  },
+  "content.init_failed": { stage: ["enabled-state"], ...ERR },
   "enabled.changed": {
     enabled: "bool",
     source: ["init", "shortcut", "toolbar"],
@@ -97,11 +94,9 @@ const EVENT_SPECS = {
       "composing",
       "disabled",
       "insert",
-      "search-no-session",
       "search-loading",
       "search-no-ui",
       "search-unfocused",
-      "hint-no-session",
     ],
     mode: MODES,
   },
@@ -110,15 +105,7 @@ const EVENT_SPECS = {
   "mode.changed": {
     from: MODES,
     to: MODES,
-    event: [
-      "focus-input",
-      "blur-input",
-      "escape",
-      "enter-hint",
-      "hint-complete",
-      "enter-search",
-      "search-complete",
-    ],
+    event: MODE_EVENT_TYPES,
   },
   command: {
     action: ACTION,
@@ -173,15 +160,21 @@ export function sanitizeFields(
   const out: Record<string, FieldValue> = {};
   for (const [name, value] of Object.entries(raw)) {
     const fieldSpec = spec[name];
-    if (fieldSpec === undefined || value === undefined) continue;
+    if (fieldSpec === undefined || value === undefined) {
+      continue;
+    }
     if (fieldSpec === "num") {
       if (typeof value === "number" && Number.isFinite(value)) {
         out[name] = Math.round(value);
       }
     } else if (fieldSpec === "bool") {
-      if (typeof value === "boolean") out[name] = value;
+      if (typeof value === "boolean") {
+        out[name] = value;
+      }
     } else if (fieldSpec === "stack") {
-      if (typeof value === "string") out[name] = sanitizeStack(value);
+      if (typeof value === "string") {
+        out[name] = sanitizeStack(value);
+      }
     } else {
       out[name] =
         typeof value === "string" && fieldSpec.includes(value)
