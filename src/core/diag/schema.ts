@@ -159,7 +159,7 @@ export function sanitizeFields(
   const spec: Record<string, FieldSpec> = EVENT_SPECS[type];
   const out: Record<string, FieldValue> = {};
   for (const [name, value] of Object.entries(raw)) {
-    const fieldSpec = spec[name];
+    const fieldSpec = Object.hasOwn(spec, name) ? spec[name] : undefined;
     if (fieldSpec === undefined || value === undefined) {
       continue;
     }
