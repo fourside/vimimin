@@ -16,14 +16,14 @@ describe("mergeKeymap", () => {
   });
 
   it("overrides existing binding", () => {
-    const result = mergeKeymap(baseKeymap, { normal: { j: "custom-action" } });
-    expect(result.normal.j).toBe("custom-action");
+    const result = mergeKeymap(baseKeymap, { normal: { j: "reload" } });
+    expect(result.normal.j).toBe("reload");
     expect(result.normal.k).toBe("scroll-up");
   });
 
   it("adds new binding", () => {
-    const result = mergeKeymap(baseKeymap, { normal: { x: "new-action" } });
-    expect(result.normal.x).toBe("new-action");
+    const result = mergeKeymap(baseKeymap, { normal: { x: "go-back" } });
+    expect(result.normal.x).toBe("go-back");
     expect(result.normal.j).toBe("scroll-down");
   });
 
@@ -34,7 +34,7 @@ describe("mergeKeymap", () => {
   });
 
   it("does not mutate base keymap", () => {
-    mergeKeymap(baseKeymap, { normal: { j: "changed" } });
+    mergeKeymap(baseKeymap, { normal: { j: "reload" } });
     expect(baseKeymap.normal.j).toBe("scroll-down");
   });
 });
@@ -110,6 +110,18 @@ describe("validateConfig", () => {
     expect(() => validateConfig({ keymap: { normal: { j: 123 } } })).toThrow(
       "keymap values must be strings",
     );
+  });
+
+  it("throws for an unknown action name", () => {
+    expect(() =>
+      validateConfig({ keymap: { normal: { j: "scrol-down" } } }),
+    ).toThrow("Unknown action in keymap: scrol-down");
+  });
+
+  it("accepts an empty string to remove a binding", () => {
+    expect(validateConfig({ keymap: { normal: { j: "" } } }).keymap).toEqual({
+      normal: { j: "" },
+    });
   });
 
   it("throws for non-array siteinfo", () => {

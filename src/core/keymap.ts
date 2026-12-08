@@ -1,6 +1,7 @@
 import type { Mode } from "../shared/types.js";
+import type { ActionName } from "./actions.js";
 
-export type KeyBindings = Record<string, string>;
+export type KeyBindings = Record<string, ActionName>;
 
 export type Keymap = Record<Mode, KeyBindings>;
 

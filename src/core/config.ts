@@ -1,9 +1,10 @@
 import type { Mode } from "../shared/types.js";
+import { type ActionName, isActionName } from "./actions.js";
 import type { KeyBindings, Keymap } from "./keymap.js";
 import type { Siteinfo } from "./siteinfo.js";
 
 type UserConfig = {
-  keymap?: Partial<Record<Mode, Record<string, string>>>;
+  keymap?: Partial<Record<Mode, Record<string, ActionName | "">>>;
   siteinfo?: Siteinfo[];
 };
 
@@ -82,6 +83,9 @@ export function validateConfig(value: unknown): UserConfig {
       )) {
         if (typeof action !== "string") {
           throw new Error(`keymap values must be strings`);
+        }
+        if (action !== "" && !isActionName(action)) {
+          throw new Error(`Unknown action in keymap: ${action}`);
         }
       }
     }

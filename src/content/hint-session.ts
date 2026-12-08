@@ -56,22 +56,3 @@ export class HintSession {
     removeHints();
   }
 }
-
-const HINT_ACTION_PREFIX = "hint-";
-
-export function parseHintActionType(actionName: string): HintActionType | null {
-  if (!actionName.startsWith(HINT_ACTION_PREFIX)) {
-    return null;
-  }
-  const type = actionName.slice(HINT_ACTION_PREFIX.length);
-  switch (type) {
-    case "click":
-    case "new-tab":
-    case "copy-url":
-    case "copy-text":
-    case "copy-markdown":
-      return type;
-    default:
-      return null;
-  }
-}

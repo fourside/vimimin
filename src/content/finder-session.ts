@@ -1,3 +1,4 @@
+import type { FinderName } from "../core/actions.js";
 import { fuzzyScore } from "../core/fuzzy.js";
 import {
   type FinderEntry,
@@ -11,7 +12,7 @@ import {
 } from "../ui/finder-modal.js";
 
 export type FinderSource<T extends FinderEntry = FinderEntry> = {
-  name: "tab" | "bookmark" | "history";
+  name: FinderName;
   placeholder: string;
   load(): Promise<T[]>;
   select(item: T): void;
@@ -47,15 +48,15 @@ const tabSource: FinderSource<TabInfo> = {
   remove: (item) => sendToBackground({ type: "tab-close", tabId: item.id }),
 };
 
-export const FINDER_SOURCES: Record<string, FinderSource> = {
-  "tab-finder": tabSource,
-  "bookmark-finder": {
+export const FINDER_SOURCES: Record<FinderName, FinderSource> = {
+  tab: tabSource,
+  bookmark: {
     name: "bookmark",
     placeholder: "Search bookmarks...",
     load: () => list("bookmark-list", "bookmarks"),
     select: navigate,
   },
-  "history-finder": {
+  history: {
     name: "history",
     placeholder: "Search history...",
     load: () => list("history-list", "history"),

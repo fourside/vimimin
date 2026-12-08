@@ -1,19 +1,17 @@
-import type { ActionRegistry } from "../core/action-registry.js";
+import { ACTIONS, type ActionName, type FinderName } from "../core/actions.js";
 import type { Diag } from "../core/diag/recorder.js";
 import { classifyError } from "../core/diag/sanitize.js";
 import { toKeyNotation } from "../core/key-notation.js";
 import { KeyHandler } from "../core/keyhandler.js";
 import type { Keymap } from "../core/keymap.js";
 import { nextMode } from "../core/mode.js";
-import type { Mode, ModeEvent } from "../shared/types.js";
+import { type ContentMessage, sendToBackground } from "../shared/messages.js";
+import type { HintActionType, Mode, ModeEvent } from "../shared/types.js";
+import type { PageActions } from "./actions/page-actions.js";
 import { describeFocus, isRootScrollable, isUiPresent } from "./diag.js";
 import { deepActiveElement, isEditable } from "./editable.js";
-import {
-  FINDER_SOURCES,
-  FinderSession,
-  type FinderSource,
-} from "./finder-session.js";
-import { HintSession, parseHintActionType } from "./hint-session.js";
+import { FINDER_SOURCES, FinderSession } from "./finder-session.js";
+import { HintSession } from "./hint-session.js";
 import { SearchSession } from "./search-session.js";
 
 type Controller = {
@@ -25,7 +23,7 @@ const SCROLL_EFFECT_DELAY_MS = 100;
 
 export function setupController(
   keymap: Keymap,
-  registry: ActionRegistry,
+  pageActions: PageActions,
   diag: Diag,
 ): Controller {
   let enabled = true;
@@ -57,11 +55,8 @@ export function setupController(
     }
   }
 
-  function send(message: {
-    type: string;
-    [key: string]: unknown;
-  }): Promise<unknown> {
-    return browser.runtime.sendMessage(message).catch((e: unknown) => {
+  function send(message: ContentMessage): Promise<unknown> {
+    return sendToBackground(message).catch((e: unknown) => {
       diag.record("message.failed", {
         msgType: message.type,
         ...classifyError(e),
@@ -70,11 +65,10 @@ export function setupController(
     });
   }
 
-  function startHintSession(actionName: string): void {
-    const actionType = parseHintActionType(actionName);
-    if (!actionType) {
-      return;
-    }
+  function startHintSession(
+    actionName: ActionName,
+    actionType: HintActionType,
+  ): void {
     hintSession = new HintSession(actionType);
     diag.record("command", {
       action: actionName,
@@ -102,8 +96,11 @@ export function setupController(
     });
   }
 
-  function startFinderSession(actionName: string, source: FinderSource): void {
-    const finder = source.name;
+  function startFinderSession(
+    actionName: ActionName,
+    finder: FinderName,
+  ): void {
+    const source = FINDER_SOURCES[finder];
     const session = new FinderSession(
       source,
       () => {
@@ -147,15 +144,13 @@ export function setupController(
     finderSession?.destroy();
   }
 
-  function runRegistryAction(actionName: string): void {
-    const action = registry.get(actionName);
-    if (!action) {
-      diag.record("command", { action: actionName, effect: "none" });
-      return;
-    }
+  function runPageAction(
+    actionName: keyof PageActions,
+    scrolls: boolean,
+  ): void {
     const before = [window.scrollX, window.scrollY];
-    action();
-    if (!actionName.startsWith("scroll-")) {
+    pageActions[actionName]();
+    if (!scrolls) {
       diag.record("command", { action: actionName, effect: "unknown" });
       return;
     }
@@ -170,36 +165,46 @@ export function setupController(
     }, SCROLL_EFFECT_DELAY_MS);
   }
 
-  function handleAction(actionName: string): void {
-    const finderSource = Object.hasOwn(FINDER_SOURCES, actionName)
-      ? FINDER_SOURCES[actionName]
-      : undefined;
+  function runSearchOp(
+    actionName: ActionName,
+    op: "start" | "next" | "prev",
+  ): void {
+    if (op === "start") {
+      startSearchSession();
+      diag.record("command", { action: actionName, effect: "shown" });
+      return;
+    }
+    if (op === "next") {
+      lastSearch?.next();
+    } else {
+      lastSearch?.prev();
+    }
+    diag.record("command", {
+      action: actionName,
+      effect: lastSearch ? "unknown" : "none",
+    });
+  }
+
+  function handleAction(actionName: ActionName): void {
+    const spec = ACTIONS[actionName];
     try {
-      if (parseHintActionType(actionName)) {
-        startHintSession(actionName);
-      } else if (actionName === "search-start") {
-        startSearchSession();
-        diag.record("command", { action: actionName, effect: "shown" });
-      } else if (actionName === "search-next" || actionName === "search-prev") {
-        if (actionName === "search-next") {
-          lastSearch?.next();
-        } else {
-          lastSearch?.prev();
-        }
-        diag.record("command", {
-          action: actionName,
-          effect: lastSearch ? "unknown" : "none",
-        });
-      } else if (finderSource) {
-        startFinderSession(actionName, finderSource);
-      } else if (
-        actionName === "bookmark-toggle" ||
-        actionName.startsWith("tab-")
-      ) {
-        diag.record("command", { action: actionName, effect: "unknown" });
-        send({ type: actionName }).catch(() => {});
-      } else {
-        runRegistryAction(actionName);
+      switch (spec.kind) {
+        case "page":
+          runPageAction(actionName as keyof PageActions, spec.scrolls);
+          break;
+        case "hint":
+          startHintSession(actionName, spec.hint);
+          break;
+        case "search":
+          runSearchOp(actionName, spec.op);
+          break;
+        case "finder":
+          startFinderSession(actionName, spec.finder);
+          break;
+        case "background":
+          diag.record("command", { action: actionName, effect: "unknown" });
+          send(spec.message).catch(() => {});
+          break;
       }
     } catch (e) {
       diag.record("command.failed", {

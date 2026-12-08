@@ -1,4 +1,5 @@
 import type { Mode } from "../shared/types.js";
+import type { ActionName } from "./actions.js";
 import type { Keymap } from "./keymap.js";
 
 export class KeyHandler {
@@ -7,11 +8,11 @@ export class KeyHandler {
 
   constructor(
     private readonly keymap: Keymap,
-    private readonly onTimeout: (action: string) => void,
+    private readonly onTimeout: (action: ActionName) => void,
     private readonly sequenceTimeout = 300,
   ) {}
 
-  feed(key: string, mode: Mode): string | null {
+  feed(key: string, mode: Mode): ActionName | null {
     this.clearTimer();
     this.buffer.push(key);
     const seq = this.buffer.join(" ");

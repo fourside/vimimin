@@ -1,5 +1,5 @@
 import { CONTENT_MESSAGE_TYPES } from "../../shared/messages.js";
-import { defaultKeymap } from "../keymap.js";
+import { ACTION_NAMES } from "../actions.js";
 
 export type FieldValue = string | number | boolean | null;
 
@@ -64,14 +64,7 @@ export const FOCUS_KINDS = [
 
 type FieldSpec = "num" | "bool" | "stack" | readonly string[];
 
-const ACTION = [
-  ...Object.values(defaultKeymap.normal),
-  "hint-click",
-  "hint-new-tab",
-  "hint-copy-url",
-  "hint-copy-text",
-  "hint-copy-markdown",
-];
+const ACTION = ACTION_NAMES;
 const FINDER = ["tab", "bookmark", "history"];
 const ERR = {
   errClass: ERR_CLASSES,

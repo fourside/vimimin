@@ -15,7 +15,7 @@ const keymap: Keymap = {
 
 const overlapKeymap: Keymap = {
   ...keymap,
-  normal: { g: "single-g", "g g": "double-g" },
+  normal: { g: "reload", "g g": "scroll-to-top" },
 };
 
 describe("KeyHandler", () => {
@@ -85,7 +85,7 @@ describe("KeyHandler", () => {
       const h = new KeyHandler(overlapKeymap, onTimeout);
       expect(h.feed("g", "normal")).toBeNull();
       vi.advanceTimersByTime(299);
-      expect(h.feed("g", "normal")).toBe("double-g");
+      expect(h.feed("g", "normal")).toBe("scroll-to-top");
       vi.runAllTimers();
       expect(onTimeout).not.toHaveBeenCalled();
     });
@@ -96,7 +96,7 @@ describe("KeyHandler", () => {
       vi.advanceTimersByTime(299);
       expect(onTimeout).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
-      expect(onTimeout).toHaveBeenCalledExactlyOnceWith("single-g");
+      expect(onTimeout).toHaveBeenCalledExactlyOnceWith("reload");
       expect(h.pendingLength).toBe(0);
     });
   });

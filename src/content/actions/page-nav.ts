@@ -1,5 +1,3 @@
-import type { ActionRegistry } from "../../core/action-registry.js";
-
 type Direction = "next" | "prev";
 
 const nextPatterns = /^(next|次|›|»|→|>>|>)$/i;
@@ -33,17 +31,9 @@ function findPageLink(direction: Direction): string | undefined {
   return undefined;
 }
 
-export function registerPageNavActions(registry: ActionRegistry): void {
-  registry.register("next-page", () => {
-    const url = findPageLink("next");
-    if (url) {
-      location.href = url;
-    }
-  });
-  registry.register("prev-page", () => {
-    const url = findPageLink("prev");
-    if (url) {
-      location.href = url;
-    }
-  });
+export function goToPage(direction: Direction): void {
+  const url = findPageLink(direction);
+  if (url) {
+    location.href = url;
+  }
 }
