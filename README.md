@@ -110,6 +110,19 @@ API keys can be obtained from [AMO Developer Hub > API Keys](https://addons.mozi
 
 The signed `.xpi` file will be output to `web-ext-artifacts/`.
 
+## Release
+
+`main` only accepts pull requests that pass CI, so the version bump goes through a PR and the tag is pushed after it merges:
+
+```bash
+git switch -c release/vX.Y.Z
+npm version <patch|minor|major> --no-git-tag-version   # bumps package.json, package-lock.json and src/manifest.json
+git commit -am "chore: release vX.Y.Z"
+git push -u origin release/vX.Y.Z                       # open a PR and merge it
+git switch main && git pull
+git tag vX.Y.Z && git push origin vX.Y.Z                # runs the Release workflow: CI, AMO signing, GitHub release
+```
+
 ## Requirements
 
 - Firefox 142+. The extension targets the current Firefox release; the minimum version is raised whenever a newer API or manifest key is needed.
