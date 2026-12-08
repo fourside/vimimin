@@ -1,6 +1,12 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "vitest"
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
@@ -11,8 +17,21 @@
     "eslint/no-underscore-dangle": "off",
     "typescript/consistent-type-assertions": [
       "error",
-      { "assertionStyle": "never" }
-    ]
+      {
+        "assertionStyle": "never"
+      }
+    ],
+    "eslint/prefer-const": "error",
+    "eslint/no-param-reassign": "error",
+    "eslint/prefer-template": "error",
+    "eslint/no-useless-rename": "error",
+    "eslint/no-else-return": "error",
+    "eslint/no-lonely-if": "error",
+    "unicorn/no-useless-spread": "error"
   },
-  "ignorePatterns": ["dist/**", "web-ext-artifacts/**", "dev-profile/**"]
+  "ignorePatterns": [
+    "dist/**",
+    "web-ext-artifacts/**",
+    "dev-profile/**"
+  ]
 }

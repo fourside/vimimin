@@ -20,8 +20,9 @@ function walk(
   items: { y: number; height: number }[],
   direction: "next" | "prev",
   times: number,
-  scrollY: number,
+  startY: number,
 ) {
+  let scrollY = startY;
   const visited: number[] = [];
   for (let i = 0; i < times; i++) {
     const delta = findItemScroll(
