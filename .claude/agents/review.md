@@ -21,7 +21,7 @@ model: sonnet
 - `browser.runtime.onMessage` のリスナーが Promise か `undefined` を返すこと（`src/types/webextension.d.ts` の型で tsc が検査）
 - IME 変換中のキーで発火しないこと、入力欄（shadow DOM 内を含む）でキーを横取りしないこと（E2E）
 
-以下は判断が必要な観点です。
+以下は判断が必要な観点です。これらに加え、Mozilla Extension Workshop（Add-on Policies を含む）と MDN の WebExtensions のドキュメントに照らして問題があれば、リストにない点も指摘してください。
 
 ## 1. 権限の妥当性
 
