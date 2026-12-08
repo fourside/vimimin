@@ -43,11 +43,21 @@ function time(value: unknown): number {
   return typeof value.createdAt === "number" ? value.createdAt : 0;
 }
 
-function isIncident(value: unknown): value is Incident {
+export function isIncident(value: unknown): value is Incident {
   return (
     isObject(value) &&
     typeof value.id === "string" &&
-    typeof value.createdAt === "number"
+    typeof value.createdAt === "number" &&
+    (value.trigger === "manual" || value.trigger === "retroactive") &&
+    isObject(value.window) &&
+    typeof value.window.fromT === "number" &&
+    typeof value.window.toT === "number" &&
+    isObject(value.env) &&
+    isObject(value.snapshot) &&
+    typeof value.snapshot.status === "string" &&
+    isObject(value.logs) &&
+    Array.isArray(value.logs.content) &&
+    Array.isArray(value.logs.background)
   );
 }
 

@@ -21,6 +21,7 @@ export function isStoredLog(value: unknown): value is StoredLog {
     isObject(value) &&
     isObject(value.meta) &&
     typeof value.meta.updatedAt === "number" &&
+    typeof value.meta.dropped === "number" &&
     Array.isArray(value.events) &&
     Array.isArray(value.pinned)
   );

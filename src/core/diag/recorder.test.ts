@@ -13,9 +13,10 @@ function setup(fail = false) {
           throw new Error("QuotaExceededError");
         }
         const log = items["diag:c:abcd"];
-        if (isStoredLog(log)) {
-          writes.push(log);
+        if (!isStoredLog(log)) {
+          throw new Error("recorder wrote a malformed log");
         }
+        writes.push(log);
       },
     },
   });
