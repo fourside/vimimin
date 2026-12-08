@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
 ### Changed
 
 - Firefox 142 or later is required.
@@ -64,7 +66,8 @@ First release.
 - Per-tab enable / disable with `Shift+Escape` or the toolbar icon, with icon feedback, and a URL pattern blacklist.
 - Options page for a custom keymap and LDRize siteinfo.
 
-[Unreleased]: https://github.com/fourside/vimimin/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/fourside/vimimin/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/fourside/vimimin/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/fourside/vimimin/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/fourside/vimimin/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/fourside/vimimin/compare/v0.2.0...v0.3.0
