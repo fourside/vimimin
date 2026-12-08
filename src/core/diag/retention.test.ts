@@ -54,10 +54,9 @@ describe("selectKeysToPrune", () => {
     const removed = selectKeysToPrune(dump);
     expect(removed.filter((k) => k.startsWith("diag:c:"))).toHaveLength(5);
     expect(removed.filter((k) => k.startsWith("diag:bg:"))).toHaveLength(5);
-    expect(removed.filter((k) => k.startsWith("diag:inc:")).sort()).toEqual([
-      "diag:inc:0",
-      "diag:inc:1",
-    ]);
+    expect(removed.filter((k) => k.startsWith("diag:inc:")).toSorted()).toEqual(
+      ["diag:inc:0", "diag:inc:1"],
+    );
     expect(removed).toContain("diag:c:0");
     expect(removed).not.toContain("userConfig");
   });

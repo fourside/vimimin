@@ -86,9 +86,9 @@ describe("randomId", () => {
   });
 });
 
-describe("sanitizeFields", () => {
-  const stack = (s: string) => `clean:${s.length}`;
+const stack = (s: string) => `clean:${s.length}`;
 
+describe("sanitizeFields", () => {
   it("keeps only declared fields with valid values", () => {
     expect(
       sanitizeFields(

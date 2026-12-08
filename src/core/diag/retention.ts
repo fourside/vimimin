@@ -40,7 +40,7 @@ function time(value: unknown): number {
 function newestFirst(dump: StorageDump, prefix: string) {
   return Object.entries(dump)
     .filter(([key]) => key.startsWith(prefix))
-    .sort(([, a], [, b]) => time(b) - time(a));
+    .toSorted(([, a], [, b]) => time(b) - time(a));
 }
 
 export function listLogs(

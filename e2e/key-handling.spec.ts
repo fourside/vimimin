@@ -16,6 +16,23 @@ async function expectJScrolls(page: Page): Promise<void> {
   await expect.poll(() => scrollY(page)).toBeGreaterThan(before);
 }
 
+async function centered(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const mid = window.innerHeight / 2;
+    let best = -1;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const a of document.querySelectorAll<HTMLElement>("article")) {
+      const r = a.getBoundingClientRect();
+      const dist = Math.abs(r.top + r.height / 2 - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = Number(a.dataset.index);
+      }
+    }
+    return best;
+  });
+}
+
 test.describe("insert mode detection", () => {
   test.beforeEach(async ({ page }) => {
     await openFixture(page, "focus-test.html");
@@ -141,23 +158,6 @@ test.describe("LDRize", () => {
   test.afterEach(async ({ page }) => {
     await setUserConfig(page, {});
   });
-
-  async function centered(page: Page): Promise<number> {
-    return page.evaluate(() => {
-      const mid = window.innerHeight / 2;
-      let best = -1;
-      let bestDist = Number.POSITIVE_INFINITY;
-      for (const a of document.querySelectorAll<HTMLElement>("article")) {
-        const r = a.getBoundingClientRect();
-        const dist = Math.abs(r.top + r.height / 2 - mid);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = Number(a.dataset.index);
-        }
-      }
-      return best;
-    });
-  }
 
   test("j moves to the next item each time", async ({ page }) => {
     for (let i = 0; i < 6; i++) {

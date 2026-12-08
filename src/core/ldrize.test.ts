@@ -13,7 +13,7 @@ function layout(start: number, heights: number[]) {
 }
 
 function rectsAt(items: { y: number; height: number }[], scrollY: number) {
-  return items.map((it) => ({ top: it.y - scrollY, height: it.height }));
+  return items.map((item) => ({ top: item.y - scrollY, height: item.height }));
 }
 
 function walk(

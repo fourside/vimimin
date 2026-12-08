@@ -119,7 +119,7 @@ export class FinderSession {
               ),
             }))
             .filter((entry) => entry.score > 0)
-            .sort((a, b) => b.score - a.score)
+            .toSorted((a, b) => b.score - a.score)
             .map((entry) => entry.item);
     this.selectedIndex = 0;
     this.render();

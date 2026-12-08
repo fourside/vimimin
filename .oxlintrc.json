@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "eslint/curly": "error",
+    "typescript/no-non-null-assertion": "error",
+    "eslint/no-underscore-dangle": "off"
+  },
+  "ignorePatterns": ["dist/**", "web-ext-artifacts/**", "dev-profile/**"]
+}

@@ -134,15 +134,15 @@ async function recordIncidentNow(
   }
 
   const now = Date.now();
-  const { log, ...snapshot } =
+  const { log: contentLog, ...snapshot } =
     tabId === undefined
       ? { status: "unsupported", log: undefined }
       : await snapshotContent(tabId);
 
   await bgDiag.flush();
   const dump = await browser.storage.local.get(null);
-  if (log && typeof log.meta?.inst === "string") {
-    dump[`${CONTENT_LOG_PREFIX}${log.meta.inst}`] = log;
+  if (contentLog && typeof contentLog.meta?.inst === "string") {
+    dump[`${CONTENT_LOG_PREFIX}${contentLog.meta.inst}`] = contentLog;
   }
   const fromT = now - minutes * 60 * 1000;
   const inWindow = (prefix: string) =>
