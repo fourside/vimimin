@@ -1,4 +1,4 @@
-import { mergeKeymap, mergeSiteinfos, validateConfig } from "../core/config.js";
+import { mergeKeymap, mergeSiteinfos, parseConfig } from "../core/config.js";
 import { parseSettings, SETTINGS_KEY } from "../core/diag/retention.js";
 import { classifyError, classifyScheme } from "../core/diag/sanitize.js";
 import { defaultKeymap } from "../core/keymap.js";
@@ -24,20 +24,15 @@ declare const __E2E__: boolean;
 
   let keymap = defaultKeymap;
   let siteinfos = defaultSiteinfos;
-  let configLoaded = false;
-  try {
-    if (stored?.userConfig) {
-      const config = validateConfig(stored.userConfig);
-      keymap = mergeKeymap(defaultKeymap, config.keymap);
-      siteinfos = mergeSiteinfos(defaultSiteinfos, config.siteinfo);
+  let configIssues = 0;
+  if (stored?.userConfig) {
+    const { config, issues } = parseConfig(stored.userConfig);
+    keymap = mergeKeymap(defaultKeymap, config.keymap);
+    siteinfos = mergeSiteinfos(defaultSiteinfos, config.siteinfo);
+    configIssues = issues.length;
+    if (issues.length > 0) {
+      console.warn("vimimin: ignored invalid user config entries", issues);
     }
-    configLoaded = stored !== null;
-  } catch (e) {
-    diag.record("content.init_failed", {
-      stage: "config",
-      ...classifyError(e),
-    });
-    console.warn("vimimin: invalid user config, using defaults", e);
   }
 
   const controller = setupController(
@@ -47,7 +42,8 @@ declare const __E2E__: boolean;
   );
 
   diag.record("content.initialized", {
-    configLoaded,
+    configLoaded: stored !== null,
+    configIssues,
     scheme: classifyScheme(location.href),
   });
 

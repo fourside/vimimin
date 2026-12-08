@@ -73,8 +73,12 @@ const ERR = {
 } as const;
 
 const EVENT_SPECS = {
-  "content.initialized": { configLoaded: "bool", scheme: SCHEMES },
-  "content.init_failed": { stage: ["config", "enabled-state"], ...ERR },
+  "content.initialized": {
+    configLoaded: "bool",
+    configIssues: "num",
+    scheme: SCHEMES,
+  },
+  "content.init_failed": { stage: ["enabled-state"], ...ERR },
   "enabled.changed": {
     enabled: "bool",
     source: ["init", "shortcut", "toolbar"],

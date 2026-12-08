@@ -1,4 +1,4 @@
-import { validateConfig } from "../core/config.js";
+import { parseConfig } from "../core/config.js";
 import { setupDiagnostics } from "./diagnostics.js";
 
 const textarea = document.getElementById("config") as HTMLTextAreaElement;
@@ -25,8 +25,11 @@ async function load(): Promise<void> {
 
 saveButton.addEventListener("click", async () => {
   try {
-    const parsed: unknown = JSON.parse(textarea.value);
-    const config = validateConfig(parsed);
+    const { config, issues } = parseConfig(JSON.parse(textarea.value));
+    if (issues.length > 0) {
+      showStatus(issues.join("; "), "error");
+      return;
+    }
     await browser.storage.local.set({ userConfig: config });
     textarea.value = JSON.stringify(config, null, 2);
     showStatus("Saved. Reload pages to apply.", "success");

@@ -39,72 +39,85 @@ export function mergeSiteinfos(
   return [...filtered, ...user];
 }
 
-export function validateConfig(value: unknown): UserConfig {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error("Config must be a JSON object");
+type Fields = Record<string, unknown>;
+
+function isObject(value: unknown): value is Fields {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseBindings(
+  value: unknown,
+  issues: string[],
+): Record<string, ActionName | ""> {
+  const bindings: Record<string, ActionName | ""> = {};
+  if (!isObject(value)) {
+    issues.push("keymap.normal must be an object");
+    return bindings;
   }
+  for (const [key, action] of Object.entries(value)) {
+    if (typeof action !== "string") {
+      issues.push(`keymap value for "${key}" must be a string`);
+    } else if (action !== "" && !isActionName(action)) {
+      issues.push(`Unknown action in keymap: ${action}`);
+    } else {
+      bindings[key] = action;
+    }
+  }
+  return bindings;
+}
 
-  const obj = value as Record<string, unknown>;
-  const config: UserConfig = {};
+function parseKeymap(value: unknown, issues: string[]): UserConfig["keymap"] {
+  if (!isObject(value)) {
+    issues.push("keymap must be an object");
+    return undefined;
+  }
+  for (const mode of Object.keys(value)) {
+    if (mode !== "normal") {
+      issues.push(`Invalid mode in keymap: ${mode}`);
+    }
+  }
+  return "normal" in value
+    ? { normal: parseBindings(value.normal, issues) }
+    : {};
+}
 
-  if ("keymap" in obj) {
+function parseSiteinfo(value: unknown, issues: string[]): Siteinfo[] {
+  if (!Array.isArray(value)) {
+    issues.push("siteinfo must be an array");
+    return [];
+  }
+  return value.filter((item: unknown): item is Siteinfo => {
     if (
-      typeof obj.keymap !== "object" ||
-      obj.keymap === null ||
-      Array.isArray(obj.keymap)
+      !isObject(item) ||
+      typeof item.pattern !== "string" ||
+      typeof item.selector !== "string"
     ) {
-      throw new Error("keymap must be an object");
+      issues.push("Each siteinfo entry must have pattern and selector strings");
+      return false;
     }
-    const keymapObj = obj.keymap as Record<string, unknown>;
-    for (const key of Object.keys(keymapObj)) {
-      if (key !== "normal") {
-        throw new Error(`Invalid mode in keymap: ${key}`);
-      }
-      const bindings = keymapObj[key];
-      if (
-        typeof bindings !== "object" ||
-        bindings === null ||
-        Array.isArray(bindings)
-      ) {
-        throw new Error(`keymap.${key} must be an object`);
-      }
-      for (const [, action] of Object.entries(
-        bindings as Record<string, unknown>,
-      )) {
-        if (typeof action !== "string") {
-          throw new Error(`keymap values must be strings`);
-        }
-        if (action !== "" && !isActionName(action)) {
-          throw new Error(`Unknown action in keymap: ${action}`);
-        }
-      }
+    if (item.selector.trim() === "") {
+      issues.push("siteinfo selector must not be empty");
+      return false;
     }
-    config.keymap = obj.keymap as UserConfig["keymap"];
-  }
+    return true;
+  });
+}
 
-  if ("siteinfo" in obj) {
-    if (!Array.isArray(obj.siteinfo)) {
-      throw new Error("siteinfo must be an array");
-    }
-    for (const item of obj.siteinfo) {
-      if (typeof item !== "object" || item === null || Array.isArray(item)) {
-        throw new Error("Each siteinfo entry must be an object");
-      }
-      const entry = item as Record<string, unknown>;
-      if (
-        typeof entry.pattern !== "string" ||
-        typeof entry.selector !== "string"
-      ) {
-        throw new Error(
-          "Each siteinfo entry must have pattern and selector strings",
-        );
-      }
-      if (entry.selector.trim() === "") {
-        throw new Error("siteinfo selector must not be empty");
-      }
-    }
-    config.siteinfo = obj.siteinfo as Siteinfo[];
+export function parseConfig(value: unknown): {
+  config: UserConfig;
+  issues: string[];
+} {
+  const issues: string[] = [];
+  const config: UserConfig = {};
+  if (!isObject(value)) {
+    issues.push("Config must be a JSON object");
+    return { config, issues };
   }
-
-  return config;
+  if ("keymap" in value) {
+    config.keymap = parseKeymap(value.keymap, issues);
+  }
+  if ("siteinfo" in value) {
+    config.siteinfo = parseSiteinfo(value.siteinfo, issues);
+  }
+  return { config, issues };
 }
