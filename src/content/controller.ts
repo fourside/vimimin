@@ -6,6 +6,7 @@ import {
 } from "../core/actions.js";
 import type { Diag } from "../core/diag/recorder.js";
 import { classifyError } from "../core/diag/sanitize.js";
+import { decideKey, gateKey } from "../core/key-dispatch.js";
 import { toKeyNotation } from "../core/key-notation.js";
 import { KeyHandler } from "../core/keyhandler.js";
 import type { Keymap } from "../core/keymap.js";
@@ -276,22 +277,34 @@ export function setupController(
         diag.record("input.untrusted", { mode: state.mode });
       }
 
-      if (e.isComposing) {
-        diag.record("input.ignored", { reason: "composing", mode: state.mode });
-        return;
-      }
-
-      if (e.key === "Escape" && e.shiftKey) {
-        suppress(e);
-        setEnabled(!enabled, "shortcut");
-        toggledByShortcut = true;
-        send({ type: "set-enabled", enabled }).catch(() => {});
-        return;
-      }
-
-      if (!enabled) {
-        diag.record("input.ignored", { reason: "disabled", mode: state.mode });
-        return;
+      switch (
+        gateKey({
+          key: e.key,
+          shiftKey: e.shiftKey,
+          isComposing: e.isComposing,
+          enabled,
+        })
+      ) {
+        case "composing":
+          diag.record("input.ignored", {
+            reason: "composing",
+            mode: state.mode,
+          });
+          return;
+        case "toggle-enabled":
+          suppress(e);
+          setEnabled(!enabled, "shortcut");
+          toggledByShortcut = true;
+          send({ type: "set-enabled", enabled }).catch(() => {});
+          return;
+        case "disabled":
+          diag.record("input.ignored", {
+            reason: "disabled",
+            mode: state.mode,
+          });
+          return;
+        case null:
+          break;
       }
 
       checkFocus();
@@ -303,48 +316,53 @@ export function setupController(
         transition({ type: "blur-input" });
       }
 
-      if (state.mode === "insert") {
-        if (e.key === "Escape") {
+      switch (
+        decideKey({
+          key: e.key,
+          mode: state.mode,
+          searchHighlighted: lastSearch?.highlighted ?? false,
+        })
+      ) {
+        case "leave-insert":
           transition({ type: "escape" });
           if (focused instanceof HTMLElement) {
             focused.blur();
           }
-        } else {
+          return;
+        case "ignore-insert":
           diag.record("input.ignored", { reason: "insert", mode: state.mode });
-        }
-        return;
-      }
-
-      if (state.mode === "hint") {
-        suppress(e);
-        if (e.key === "Escape") {
+          return;
+        case "cancel-hint":
+          suppress(e);
           endHintSession();
           return;
-        }
-        const result = state.session.feedKey(e.key);
-        if (result === "complete" || result === "cancel") {
-          transition({ type: "hint-complete" });
-        }
-        return;
-      }
-
-      if (state.mode === "search") {
-        if (e.key === "Escape") {
+        case "feed-hint":
+          suppress(e);
+          if (
+            state.mode === "hint" &&
+            state.session.feedKey(e.key) !== "continue"
+          ) {
+            transition({ type: "hint-complete" });
+          }
+          return;
+        case "cancel-search":
           suppress(e);
           endSearchSession();
           return;
+        case "pass-to-search": {
+          const reason =
+            state.mode === "search" ? searchStuckReason(state.session) : null;
+          if (reason) {
+            diag.record("input.ignored", { reason, mode: state.mode });
+          }
+          return;
         }
-        const reason = searchStuckReason(state.session);
-        if (reason) {
-          diag.record("input.ignored", { reason, mode: state.mode });
-        }
-        return;
-      }
-
-      if (e.key === "Escape" && lastSearch?.highlighted) {
-        suppress(e);
-        lastSearch.clearHighlights();
-        return;
+        case "clear-highlights":
+          suppress(e);
+          lastSearch?.clearHighlights();
+          return;
+        case "feed-keymap":
+          break;
       }
 
       const key = toKeyNotation(e);
