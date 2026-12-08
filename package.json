@@ -7,7 +7,7 @@
     "build": "node build.mjs",
     "lint:ext": "npm run build && web-ext lint --source-dir dist --warnings-as-errors",
     "dev": "web-ext run --source-dir dist --firefox-profile dev-profile --keep-profile-changes",
-    "check": "biome check . && oxlint",
+    "check": "biome check . && oxlint && node scripts/check-extension.mjs",
     "format": "biome check --write .",
     "lint": "oxlint",
     "knip": "knip",

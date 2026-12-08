@@ -1,5 +1,6 @@
 PLAN.md
 .claude/settings.local.json
+.claude/worktrees/
 node_modules/
 dist/
 web-ext-artifacts/
