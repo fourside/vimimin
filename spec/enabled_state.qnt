@@ -1,37 +1,41 @@
 // Per-tab enabled state of vimimin: one tab, top frame only.
-// Each `await` in an async handler is a separate atomic step, and
-// messages in flight may be delivered in any order.
+// The background script is the only writer of storage and the icon. It runs one
+// handler per tab at a time, but each await is a separate step, so content-side
+// events interleave.
+// Messages in flight may be delivered in any order.
 module enabledState {
   const BLACKLISTED: bool
   const MAX_USER_OPS: int
 
+  type State = { enabled: bool, version: int }
+
   // browser.storage.session["tab:N:enabled"]
-  type Store = Unset | Saved(bool)
+  type Store = Unset | Saved(State)
 
   type Phase = NotLoaded | Waiting | Ready
 
   type ToBackground = GetEnabled | SetEnabled(bool)
 
-  type ToContent = InitReply(bool) | ToolbarMessage(bool)
+  type ToContent = InitReply(State) | StateMessage(State)
 
   // A background handler suspended at one of its awaits.
   type Handler =
-    | GetRead                // getEnabled(): storage.session.get (+ blacklist)
-    | GetIcon(bool)          // updateIcon(), then reply to content
-    | SetWrite(bool)         // "set-enabled": storage.session.set
-    | SetIcon(bool)          //   then updateIcon()
-    | ClickRead              // action.onClicked: toggleEnabled() reads
-    | ClickWrite(bool)       //   writes
-    | ClickIcon(bool)        //   updateIcon()
-    | ClickSend(bool)        //   tabs.sendMessage(set-enabled)
-    | ActivateRead           // tabs.onActivated: storage.session.get
-    | ActivateIcon(bool)     //   updateIcon()
+    | GetRead                  // "get-enabled": read storage (+ blacklist)
+    | GetIcon(State)           //   updateIcon(), then reply
+    | SetWrite(bool)           // "set-enabled": write storage
+    | SetIcon(State)           //   updateIcon(), then reply
+    | ClickRead                // action.onClicked: read storage
+    | ClickWrite(bool)         //   write storage
+    | ClickIcon(State)         //   updateIcon()
+    | ClickSend(State)         //   tabs.sendMessage(set-enabled)
+    | ActivateRead             // tabs.onActivated: read storage (+ blacklist)
+    | ActivateIcon(bool)       //   updateIcon()
 
   var store: Store
   var icon: bool
   var phase: Phase
   var contentEnabled: bool
-  var toggledByShortcut: bool
+  var contentVersion: int
   var toBackground: List[ToBackground]
   var toContent: List[ToContent]
   var handlers: List[Handler]
@@ -39,7 +43,12 @@ module enabledState {
 
   pure def effective(s: Store, blacklisted: bool): bool = match s {
     | Unset => not(blacklisted)
-    | Saved(v) => v
+    | Saved(r) => r.enabled
+  }
+
+  pure def version(s: Store): int = match s {
+    | Unset => 0
+    | Saved(r) => r.version
   }
 
   pure def removeAt(l: List[a], i: int): List[a] =
@@ -50,7 +59,7 @@ module enabledState {
     icon' = true,
     phase' = NotLoaded,
     contentEnabled' = true,
-    toggledByShortcut' = false,
+    contentVersion' = -1,
     toBackground' = [],
     toContent' = [],
     handlers' = [],
@@ -63,19 +72,19 @@ module enabledState {
     phase' = Waiting,
     toBackground' = toBackground.append(GetEnabled),
     store' = store, icon' = icon, contentEnabled' = contentEnabled,
-    toggledByShortcut' = toggledByShortcut,
+    contentVersion' = contentVersion,
     toContent' = toContent, handlers' = handlers, userOps' = userOps,
   }
 
-  // controller.ts keydown with gateKey(...) == "toggle-enabled" (Shift+Escape)
+  // controller.ts keydown with gateKey(...) == "toggle-enabled" (Shift+Escape):
+  // applied at once, then confirmed by the background's versioned reply
   action shortcut = all {
     userOps < MAX_USER_OPS,
     phase != NotLoaded,
-    contentEnabled' = not(contentEnabled),
-    toggledByShortcut' = true,
     toBackground' = toBackground.append(SetEnabled(not(contentEnabled))),
     userOps' = userOps + 1,
     store' = store, icon' = icon, phase' = phase,
+    contentEnabled' = not(contentEnabled), contentVersion' = contentVersion,
     toContent' = toContent, handlers' = handlers,
   }
 
@@ -83,8 +92,8 @@ module enabledState {
     userOps < MAX_USER_OPS,
     handlers' = handlers.append(h),
     userOps' = userOps + 1,
-    store' = store, icon' = icon, phase' = phase, contentEnabled' = contentEnabled,
-    toggledByShortcut' = toggledByShortcut,
+    store' = store, icon' = icon, phase' = phase,
+    contentEnabled' = contentEnabled, contentVersion' = contentVersion,
     toBackground' = toBackground, toContent' = toContent,
   }
 
@@ -98,61 +107,60 @@ module enabledState {
       | GetEnabled => GetRead
       | SetEnabled(v) => SetWrite(v)
     }),
-    store' = store, icon' = icon, phase' = phase, contentEnabled' = contentEnabled,
-    toggledByShortcut' = toggledByShortcut,
+    store' = store, icon' = icon, phase' = phase,
+    contentEnabled' = contentEnabled, contentVersion' = contentVersion,
     toContent' = toContent, userOps' = userOps,
   }
 
-  action resumeHandler(i: int): bool = {
-    val finished = handlers.removeAt(i)
+  // Only the head of the per-tab queue runs.
+  action resumeHandler = {
+    val finished = handlers.removeAt(0)
+    val nextVersion = version(store) + 1
     all {
+      handlers.length() > 0,
       phase' = phase, contentEnabled' = contentEnabled,
-      toggledByShortcut' = toggledByShortcut,
+      contentVersion' = contentVersion,
       toBackground' = toBackground, userOps' = userOps,
-      match handlers[i] {
+      match handlers[0] {
         | GetRead => all {
-            handlers' = handlers.replaceAt(i, GetIcon(effective(store, BLACKLISTED))),
+            handlers' = handlers.replaceAt(0, GetIcon({ enabled: effective(store, BLACKLISTED), version: version(store) })),
             store' = store, icon' = icon, toContent' = toContent,
           }
-        | GetIcon(v) => all {
-            icon' = v,
-            toContent' = toContent.append(InitReply(v)),
+        | GetIcon(r) => all {
+            icon' = r.enabled,
+            toContent' = toContent.append(InitReply(r)),
             handlers' = finished, store' = store,
           }
         | SetWrite(v) => all {
-            store' = Saved(v),
-            handlers' = handlers.replaceAt(i, SetIcon(v)),
+            store' = Saved({ enabled: v, version: nextVersion }),
+            handlers' = handlers.replaceAt(0, SetIcon({ enabled: v, version: nextVersion })),
             icon' = icon, toContent' = toContent,
           }
-        | SetIcon(v) => all {
-            icon' = v,
-            handlers' = finished, store' = store, toContent' = toContent,
+        | SetIcon(r) => all {
+            icon' = r.enabled,
+            toContent' = toContent.append(StateMessage(r)),
+            handlers' = finished, store' = store,
           }
         | ClickRead => all {
-            handlers' = handlers.replaceAt(i, ClickWrite(not(effective(store, BLACKLISTED)))),
+            handlers' = handlers.replaceAt(0, ClickWrite(not(effective(store, BLACKLISTED)))),
             store' = store, icon' = icon, toContent' = toContent,
           }
         | ClickWrite(v) => all {
-            store' = Saved(v),
-            handlers' = handlers.replaceAt(i, ClickIcon(v)),
+            store' = Saved({ enabled: v, version: nextVersion }),
+            handlers' = handlers.replaceAt(0, ClickIcon({ enabled: v, version: nextVersion })),
             icon' = icon, toContent' = toContent,
           }
-        | ClickIcon(v) => all {
-            icon' = v,
-            handlers' = handlers.replaceAt(i, ClickSend(v)),
+        | ClickIcon(r) => all {
+            icon' = r.enabled,
+            handlers' = handlers.replaceAt(0, ClickSend(r)),
             store' = store, toContent' = toContent,
           }
-        | ClickSend(v) => all {
-            toContent' = toContent.append(ToolbarMessage(v)),
+        | ClickSend(r) => all {
+            toContent' = toContent.append(StateMessage(r)),
             handlers' = finished, store' = store, icon' = icon,
           }
-        // background/index.ts reads the stored value and falls back to `true`,
-        // unlike getEnabled(), which falls back to the blacklist.
         | ActivateRead => all {
-            handlers' = handlers.replaceAt(i, ActivateIcon(match store {
-              | Unset => true
-              | Saved(v) => v
-            })),
+            handlers' = handlers.replaceAt(0, ActivateIcon(effective(store, BLACKLISTED))),
             store' = store, icon' = icon, toContent' = toContent,
           }
         | ActivateIcon(v) => all {
@@ -163,18 +171,17 @@ module enabledState {
     }
   }
 
-  // controller.setEnabled(value, "init" | "toolbar")
-  action receiveInContent(i: int): bool = all {
-    toContent' = toContent.removeAt(i),
-    match toContent[i] {
-      | InitReply(v) => all {
-          phase' = Ready,
-          contentEnabled' = if (toggledByShortcut) contentEnabled else v,
-        }
-      | ToolbarMessage(v) => all { phase' = phase, contentEnabled' = v }
-    },
-    store' = store, icon' = icon, toggledByShortcut' = toggledByShortcut,
-    toBackground' = toBackground, handlers' = handlers, userOps' = userOps,
+  // controller.applyState(): only a newer version replaces the current state
+  action receiveInContent(i: int): bool = {
+    val r = match toContent[i] { | InitReply(m) => m | StateMessage(m) => m }
+    all {
+      toContent' = toContent.removeAt(i),
+      phase' = match toContent[i] { | InitReply(_) => Ready | StateMessage(_) => phase },
+      contentEnabled' = if (r.version > contentVersion) r.enabled else contentEnabled,
+      contentVersion' = if (r.version > contentVersion) r.version else contentVersion,
+      store' = store, icon' = icon,
+      toBackground' = toBackground, handlers' = handlers, userOps' = userOps,
+    }
   }
 
   val quiescent: bool = and {
@@ -187,8 +194,8 @@ module enabledState {
   action done = all {
     quiescent,
     userOps == MAX_USER_OPS,
-    store' = store, icon' = icon, phase' = phase, contentEnabled' = contentEnabled,
-    toggledByShortcut' = toggledByShortcut,
+    store' = store, icon' = icon, phase' = phase,
+    contentEnabled' = contentEnabled, contentVersion' = contentVersion,
     toBackground' = toBackground, toContent' = toContent,
     handlers' = handlers, userOps' = userOps,
   }
@@ -203,11 +210,7 @@ module enabledState {
       nondet i = toBackground.indices().oneOf()
       receiveInBackground(i),
     },
-    all {
-      handlers.length() > 0,
-      nondet i = handlers.indices().oneOf()
-      resumeHandler(i),
-    },
+    resumeHandler,
     all {
       toContent.length() > 0,
       nondet i = toContent.indices().oneOf()
@@ -222,9 +225,9 @@ module enabledState {
 }
 
 module allowedSite {
-  import enabledState(BLACKLISTED = false, MAX_USER_OPS = 2).*
+  import enabledState(BLACKLISTED = false, MAX_USER_OPS = 4).*
 }
 
 module blacklistedSite {
-  import enabledState(BLACKLISTED = true, MAX_USER_OPS = 2).*
+  import enabledState(BLACKLISTED = true, MAX_USER_OPS = 4).*
 }

@@ -36,4 +36,19 @@ test.describe("enabled state", () => {
     await openFixture(page, "scroll-test.html");
     expect(await jScrolls(page)).toBe(true);
   });
+
+  test("disabling before the initial state arrives is not overwritten by it", async ({
+    page,
+  }) => {
+    await openFixture(page, "scroll-test.html");
+    await setStorageItems(page, {
+      e2eFault: { type: "get-enabled", mode: "delay", ms: 1000 },
+    });
+    await openFixture(page, "scroll-test.html");
+    await page.evaluate(() =>
+      window.postMessage({ type: "vimimin-e2e-toolbar-disable" }, "*"),
+    );
+    await page.waitForTimeout(1500);
+    expect(await jScrolls(page)).toBe(false);
+  });
 });
