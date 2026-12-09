@@ -44,6 +44,16 @@ Three entry points bundled by esbuild (IIFE, target firefox142):
 
 **Key handler:** Supports multi-key sequences (e.g. `gg`, `;y`) with a 300ms timeout to resolve ambiguity. Special notation: `<C-d>` for Ctrl+D.
 
+## Formal models
+
+`spec/` holds [Quint](https://quint-lang.org/) models of protocols that span asynchronous contexts. `spec/enabled_state.qnt` models the per-tab enabled state shared by the content script, the background script, `storage.session` and the toolbar icon.
+
+```bash
+npx @informalsystems/quint run --main=allowedSite --invariant=consistent spec/enabled_state.qnt
+```
+
+`quint run` samples random executions; it reports a violation it finds but proves nothing when it finds none.
+
 ## Conventions
 
 - Unit tests are co-located: `foo.test.ts` next to `foo.ts` in `src/`
