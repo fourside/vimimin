@@ -126,20 +126,34 @@ describe("set-enabled", () => {
 describe("isBackgroundMessage", () => {
   it("accepts the messages the background sends to content scripts", () => {
     expect(isBackgroundMessage({ type: "diag-snapshot" })).toBe(true);
-    expect(isBackgroundMessage({ type: "set-enabled", enabled: true })).toBe(
-      true,
-    );
-    expect(isBackgroundMessage({ type: "set-enabled", enabled: false })).toBe(
-      true,
-    );
+    expect(
+      isBackgroundMessage({ type: "set-enabled", enabled: true, version: 1 }),
+    ).toBe(true);
+    expect(
+      isBackgroundMessage({ type: "set-enabled", enabled: false, version: 0 }),
+    ).toBe(true);
   });
 
-  it("rejects set-enabled without a boolean", () => {
-    expect(isBackgroundMessage({ type: "set-enabled" })).toBe(false);
-    expect(isBackgroundMessage({ type: "set-enabled", enabled: "true" })).toBe(
+  it("rejects set-enabled without a boolean and an integer version", () => {
+    expect(isBackgroundMessage({ type: "set-enabled", version: 1 })).toBe(
+      false,
+    );
+    expect(
+      isBackgroundMessage({ type: "set-enabled", enabled: "true", version: 1 }),
+    ).toBe(false);
+    expect(isBackgroundMessage({ type: "set-enabled", enabled: true })).toBe(
       false,
     );
   });
+
+  it.each(["1", 1.5, Number.NaN])(
+    "rejects set-enabled with version %s",
+    (version) => {
+      expect(
+        isBackgroundMessage({ type: "set-enabled", enabled: true, version }),
+      ).toBe(false);
+    },
+  );
 
   it("rejects types the background never sends and non-objects", () => {
     expect(isBackgroundMessage({ type: "tab-next" })).toBe(false);

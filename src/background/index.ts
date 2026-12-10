@@ -2,13 +2,13 @@ import { isBlacklisted } from "../core/blacklist.js";
 import { classifyError } from "../core/diag/sanitize.js";
 import { isObject } from "../shared/guards.js";
 import type {
-  BackgroundResponse,
   BookmarkListResponse,
   ContentMessage,
+  EnabledState,
   HistoryListResponse,
   TabListResponse,
 } from "../shared/messages.js";
-import { isContentMessage } from "../shared/messages.js";
+import { isContentMessage, isEnabledState } from "../shared/messages.js";
 import { bgDiag, recordIncident } from "./diag.js";
 
 declare const __E2E__: boolean;
@@ -45,30 +45,42 @@ function storageKey(tabId: number): string {
   return `tab:${tabId}:enabled`;
 }
 
-async function getEnabled(
-  tabId: number,
-  url: string,
-): Promise<BackgroundResponse> {
+const tabQueues = new Map<number, Promise<unknown>>();
+
+function serialize<T>(tabId: number, run: () => Promise<T>): Promise<T> {
+  const result = (tabQueues.get(tabId) ?? Promise.resolve()).then(run, run);
+  const tail = result.catch(() => {});
+  tabQueues.set(tabId, tail);
+  void tail.then(() => {
+    if (tabQueues.get(tabId) === tail) {
+      tabQueues.delete(tabId);
+    }
+  });
+  return result;
+}
+
+async function readState(tabId: number, url: string): Promise<EnabledState> {
   const key = storageKey(tabId);
   const stored = (await browser.storage.session.get(key))[key];
-  if (typeof stored === "boolean") {
-    return { enabled: stored };
+  if (isEnabledState(stored)) {
+    return stored;
   }
   const { blacklist } = await browser.storage.local.get("blacklist");
   const patterns = Array.isArray(blacklist)
     ? blacklist.filter((p): p is string => typeof p === "string")
     : [];
-  return { enabled: !isBlacklisted(url, patterns) };
+  return { enabled: !isBlacklisted(url, patterns), version: 0 };
 }
 
-async function toggleEnabled(
+async function writeState(
   tabId: number,
-  url: string,
-): Promise<BackgroundResponse> {
-  const current = await getEnabled(tabId, url);
-  const next = !current.enabled;
+  current: EnabledState,
+  enabled: boolean,
+): Promise<EnabledState> {
+  const next = { enabled, version: current.version + 1 };
   await browser.storage.session.set({ [storageKey(tabId)]: next });
-  return { enabled: next };
+  await updateIcon(tabId, enabled);
+  return next;
 }
 
 async function tabNext(): Promise<void> {
@@ -224,19 +236,22 @@ function handleMessage(
       if (tabId === undefined) {
         return;
       }
-      return withE2EFault("get-enabled", () => getEnabled(tabId, url)).then(
-        async (res) => {
-          await updateIcon(tabId, res.enabled);
-          return { ...res, tabId };
-        },
-      );
-    case "set-enabled":
+      return serialize(tabId, async () => {
+        const state = await withE2EFault("get-enabled", () =>
+          readState(tabId, url),
+        );
+        await updateIcon(tabId, state.enabled);
+        return { ...state, tabId };
+      });
+    case "set-enabled": {
       if (tabId === undefined) {
         return;
       }
-      return browser.storage.session
-        .set({ [storageKey(tabId)]: message.enabled })
-        .then(() => updateIcon(tabId, message.enabled));
+      const { enabled } = message;
+      return serialize(tabId, async () =>
+        writeState(tabId, await readState(tabId, url), enabled),
+      );
+    }
     case "tab-next":
       return tabNext();
     case "tab-prev":
@@ -283,21 +298,25 @@ browser.tabs.onRemoved.addListener((tabId) => {
   browser.storage.session.remove(storageKey(tabId));
 });
 
-browser.action.onClicked.addListener(async (tab) => {
-  if (tab.id === undefined) {
+browser.action.onClicked.addListener((tab) => {
+  const tabId = tab.id;
+  if (tabId === undefined) {
     return;
   }
   const url = tab.url ?? "";
-  const res = await toggleEnabled(tab.id, url);
-  await updateIcon(tab.id, res.enabled);
-  await browser.tabs
-    .sendMessage(tab.id, { type: "set-enabled", enabled: res.enabled })
-    .catch(() => {});
+  void serialize(tabId, async () => {
+    const current = await readState(tabId, url);
+    const next = await writeState(tabId, current, !current.enabled);
+    browser.tabs
+      .sendMessage(tabId, { type: "set-enabled", ...next })
+      .catch(() => {});
+  });
 });
 
-browser.tabs.onActivated.addListener(async ({ tabId }) => {
-  const key = storageKey(tabId);
-  const stored = (await browser.storage.session.get(key))[key];
-  const enabled = typeof stored === "boolean" ? stored : true;
-  await updateIcon(tabId, enabled);
+browser.tabs.onActivated.addListener(({ tabId }) => {
+  void serialize(tabId, async () => {
+    const tab = await browser.tabs.get(tabId);
+    const { enabled } = await readState(tabId, tab.url ?? "");
+    await updateIcon(tabId, enabled);
+  }).catch(() => {});
 });
