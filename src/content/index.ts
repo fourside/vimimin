@@ -4,7 +4,11 @@ import { classifyError, classifyScheme } from "../core/diag/sanitize.js";
 import { defaultKeymap } from "../core/keymap.js";
 import { defaultSiteinfos } from "../core/siteinfo.js";
 import { isObject } from "../shared/guards.js";
-import { isBackgroundMessage, sendToBackground } from "../shared/messages.js";
+import {
+  isBackgroundMessage,
+  isEnabledState,
+  sendToBackground,
+} from "../shared/messages.js";
 import { createPageActions } from "./actions/page-actions.js";
 import { setupController } from "./controller.js";
 import { createContentRecorder } from "./diag.js";
@@ -49,10 +53,10 @@ declare const __E2E__: boolean;
 
   sendToBackground({ type: "get-enabled" }).then(
     (response) => {
-      if (isObject(response) && typeof response.enabled === "boolean") {
-        const { tabId } = response;
+      const tabId = isObject(response) ? response.tabId : undefined;
+      if (isEnabledState(response)) {
         diag.setMeta({ tabId: typeof tabId === "number" ? tabId : null });
-        controller.setEnabled(response.enabled, "init");
+        controller.applyState(response, "init");
       }
     },
     (e: unknown) => {
@@ -74,7 +78,7 @@ declare const __E2E__: boolean;
         recording: diag.isEnabled(),
       });
     }
-    controller.setEnabled(message.enabled, "toolbar");
+    controller.applyState(message, "toolbar");
     return undefined;
   });
 
@@ -131,7 +135,13 @@ declare const __E2E__: boolean;
           });
       }
       if (event.data?.type === "vimimin-e2e-toolbar-disable") {
-        controller.setEnabled(false, "toolbar");
+        sendToBackground({ type: "set-enabled", enabled: false }).then(
+          (res) => {
+            if (isEnabledState(res)) {
+              controller.applyState(res, "toolbar");
+            }
+          },
+        );
       }
       if (event.data?.type === "vimimin-e2e-record") {
         sendToBackground({

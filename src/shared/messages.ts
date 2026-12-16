@@ -68,13 +68,21 @@ export function sendToBackground(message: ContentMessage): Promise<unknown> {
   return browser.runtime.sendMessage(message);
 }
 
-export type BackgroundResponse = {
+export type EnabledState = {
   enabled: boolean;
-  tabId?: number;
+  version: number;
 };
 
+export function isEnabledState(value: unknown): value is EnabledState {
+  return (
+    isObject(value) &&
+    typeof value.enabled === "boolean" &&
+    Number.isSafeInteger(value.version)
+  );
+}
+
 type BackgroundMessage =
-  | { type: "set-enabled"; enabled: boolean }
+  | ({ type: "set-enabled" } & EnabledState)
   | { type: "diag-snapshot" };
 
 export function isBackgroundMessage(
@@ -86,7 +94,7 @@ export function isBackgroundMessage(
   if (value.type === "diag-snapshot") {
     return true;
   }
-  return value.type === "set-enabled" && typeof value.enabled === "boolean";
+  return value.type === "set-enabled" && isEnabledState(value);
 }
 
 export type TabInfo = {

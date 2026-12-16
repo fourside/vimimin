@@ -11,7 +11,12 @@ import { toKeyNotation } from "../core/key-notation.js";
 import { KeyHandler } from "../core/keyhandler.js";
 import type { Keymap } from "../core/keymap.js";
 import { type ModeEvent, type ModeState, nextState } from "../core/mode.js";
-import { type ContentMessage, sendToBackground } from "../shared/messages.js";
+import {
+  type ContentMessage,
+  type EnabledState,
+  isEnabledState,
+  sendToBackground,
+} from "../shared/messages.js";
 import type { HintActionType, Mode } from "../shared/types.js";
 import type { PageActions } from "./actions/page-actions.js";
 import { describeFocus, isRootScrollable, isUiPresent } from "./diag.js";
@@ -33,7 +38,7 @@ type Snapshot = {
 };
 
 type Controller = {
-  setEnabled(value: boolean, source: "init" | "toolbar"): void;
+  applyState(state: EnabledState, source: "init" | "toolbar"): void;
   getSnapshot(): Snapshot;
 };
 
@@ -47,9 +52,9 @@ export function setupController(
   diag: Diag,
 ): Controller {
   let enabled = true;
+  let version = -1;
   let state: ModeState<HintSession, Search> = { mode: "normal" };
   let lastSearch: SearchSession | null = null;
-  let toggledByShortcut = false;
   const handler = new KeyHandler(keymap, handleAction);
 
   let lastKeydownAt: number | null = null;
@@ -233,6 +238,16 @@ export function setupController(
     }
   }
 
+  function applyState(
+    next: EnabledState,
+    source: "init" | "toolbar" | "shortcut",
+  ): void {
+    if (next.version > version) {
+      version = next.version;
+      setEnabled(next.enabled, source);
+    }
+  }
+
   function setEnabled(
     value: boolean,
     source: "init" | "toolbar" | "shortcut",
@@ -293,8 +308,14 @@ export function setupController(
         case "toggle-enabled":
           suppress(e);
           setEnabled(!enabled, "shortcut");
-          toggledByShortcut = true;
-          send({ type: "set-enabled", enabled }).catch(() => {});
+          send({ type: "set-enabled", enabled }).then(
+            (res) => {
+              if (isEnabledState(res)) {
+                applyState(res, "shortcut");
+              }
+            },
+            () => {},
+          );
           return;
         case "disabled":
           diag.record("input.ignored", {
@@ -422,12 +443,7 @@ export function setupController(
   });
 
   return {
-    setEnabled(value: boolean, source: "init" | "toolbar") {
-      if (source === "init" && toggledByShortcut) {
-        return;
-      }
-      setEnabled(value, source);
-    },
+    applyState,
     getSnapshot() {
       return {
         mode: state.mode,
