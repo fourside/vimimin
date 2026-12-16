@@ -57,6 +57,16 @@ npx @informalsystems/quint run --main=allowedSite --invariant=consistent spec/en
 
 `quint run` samples random executions; it reports a violation it finds but proves nothing when it finds none.
 
+`spec/hint_labels.dfy` is a [Dafny](https://dafny.org/) proof about hint labels: `GenerateLabels` and `FilterLabels` mirror `src/core/hint-label.ts` and `src/core/hint-filter.ts`, and the lemmas prove that typing hint keys selects exactly the typed label and ends the hint mode within the label length. `spec/hint_labels.conform.mjs` compares the TypeScript with the proof compiled to JavaScript.
+
+```bash
+dafny verify --standard-libraries spec/hint_labels.dfy
+dafny translate js --standard-libraries --include-runtime spec/hint_labels.dfy -o out/hint_labels
+node spec/hint_labels.conform.mjs out/hint_labels.js   # needs bignumber.js next to it
+```
+
+Changing either TypeScript file means updating the mirrored Dafny code and re-running both.
+
 ## Conventions
 
 - Unit tests are co-located: `foo.test.ts` next to `foo.ts` in `src/`
