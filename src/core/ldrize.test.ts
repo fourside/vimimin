@@ -71,6 +71,16 @@ describe("findItemScroll", () => {
     expect(findItemScroll(rects, VIEWPORT, 5, "next")).toBe(2000);
   });
 
+  it("ignores hidden items, which report a zero-size rect", () => {
+    const items = layout(100, Array(20).fill(150));
+    const hidden = { top: 0, height: 0 };
+    const rects = [...rectsAt(items, 1000), hidden];
+    expect(findItemScroll(rects, VIEWPORT, 5, "prev")).toBe(
+      findItemScroll(rectsAt(items, 1000), VIEWPORT, 5, "prev"),
+    );
+    expect(findItemScroll([hidden], VIEWPORT, 5, "prev")).toBeUndefined();
+  });
+
   it("returns undefined for an empty list", () => {
     expect(findItemScroll([], VIEWPORT, 5, "next")).toBeUndefined();
     expect(findItemScroll([], VIEWPORT, 5, "prev")).toBeUndefined();

@@ -13,7 +13,9 @@ export function findItemScroll(
   threshold: number,
   direction: "next" | "prev",
 ): number | undefined {
-  const offsets = rects.map((r) => offsetToRest(r, viewportHeight));
+  const offsets = rects
+    .filter((r) => r.height > 0)
+    .map((r) => offsetToRest(r, viewportHeight));
   if (direction === "next") {
     return offsets.find((o) => o > threshold);
   }
