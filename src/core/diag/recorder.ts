@@ -35,7 +35,10 @@ type RecorderOptions = {
   ctx: DiagEvent["ctx"];
   key: string;
   meta: LogMeta;
-  storage: { set(items: Record<string, unknown>): Promise<void> };
+  storage: {
+    set(items: Record<string, unknown>): Promise<void>;
+    remove(key: string): Promise<void>;
+  };
   now?: () => number;
   limits?: RingLimits;
   debounceMs?: number;
@@ -50,6 +53,7 @@ export class DiagRecorder implements Diag {
   private enabled = true;
   private dirtySince: number | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private writes: Promise<void> | null = null;
 
   constructor(private readonly opts: RecorderOptions) {
     this.ring = new EventRing(opts.limits);
@@ -86,6 +90,11 @@ export class DiagRecorder implements Diag {
       this.ring.clear();
       this.dirtySince = null;
       clearTimeout(this.timer);
+      const writes = this.writes;
+      this.writes = null;
+      void writes
+        ?.then(() => this.opts.storage.remove(this.opts.key))
+        .catch(() => {});
     }
   }
 
@@ -107,9 +116,14 @@ export class DiagRecorder implements Diag {
       return;
     }
     this.dirtySince = null;
-    await this.opts.storage
+    const write = this.opts.storage
       .set({ [this.opts.key]: this.snapshot() })
       .catch(() => {});
+    const earlier = this.writes;
+    this.writes = earlier
+      ? Promise.all([earlier, write]).then(() => {})
+      : write;
+    await write;
   }
 
   private markDirty(): void {

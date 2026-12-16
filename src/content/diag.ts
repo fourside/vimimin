@@ -11,7 +11,7 @@ const UI_IDS = [
   "vimimin-tab-finder",
 ];
 
-export function createContentRecorder(enabled: boolean): DiagRecorder {
+export function createContentRecorder(): DiagRecorder {
   const inst = randomId();
   const recorder = new DiagRecorder({
     ctx: "content",
@@ -25,7 +25,7 @@ export function createContentRecorder(enabled: boolean): DiagRecorder {
     },
     storage: browser.storage.local,
   });
-  recorder.setEnabled(enabled && !browser.extension.inIncognitoContext);
+  recorder.setEnabled(false);
   return recorder;
 }
 

@@ -37,17 +37,24 @@ export const bgDiag = new DiagRecorder({
   storage: browser.storage.local,
 });
 
-const settingsLoaded = browser.storage.local.get(SETTINGS_KEY).then(
-  (r) => bgDiag.setEnabled(parseSettings(r[SETTINGS_KEY]).enabled),
-  () => {},
-);
+let settingsChanged = false;
 
 browser.storage.onChanged.addListener((changes, area) => {
   const change = changes[SETTINGS_KEY];
   if (area === "local" && change) {
+    settingsChanged = true;
     bgDiag.setEnabled(parseSettings(change.newValue).enabled);
   }
 });
+
+const settingsLoaded = browser.storage.local.get(SETTINGS_KEY).then(
+  (r) => {
+    if (!settingsChanged) {
+      bgDiag.setEnabled(parseSettings(r[SETTINGS_KEY]).enabled);
+    }
+  },
+  () => {},
+);
 
 async function prune(): Promise<void> {
   const remove = selectKeysToPrune(await browser.storage.local.get(null));

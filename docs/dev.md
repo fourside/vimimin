@@ -46,7 +46,10 @@ Three entry points bundled by esbuild (IIFE, target firefox142):
 
 ## Formal models
 
-`spec/` holds [Quint](https://quint-lang.org/) models of protocols that span asynchronous contexts. `spec/enabled_state.qnt` models the per-tab enabled state shared by the content script, the background script, `storage.session` and the toolbar icon.
+`spec/` holds [Quint](https://quint-lang.org/) models of protocols that span asynchronous contexts:
+
+- `spec/enabled_state.qnt`: the per-tab enabled state shared by the content script, the background script, `storage.session` and the toolbar icon.
+- `spec/diag_purge.qnt`: turning diagnostics off, across the options page, the live recorders and the log keys in `storage.local`.
 
 ```bash
 npx @informalsystems/quint run --main=allowedSite --invariant=consistent spec/enabled_state.qnt
