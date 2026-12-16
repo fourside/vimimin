@@ -11,6 +11,7 @@
       "src/**",
       "e2e/**",
       "scripts/**",
+      "spec/**/*.mjs",
       "build.ts",
       "biome.json",
       "tsconfig.json",
