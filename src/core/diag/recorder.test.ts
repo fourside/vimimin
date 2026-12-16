@@ -3,6 +3,8 @@ import { DiagRecorder, isStoredLog, type StoredLog } from "./recorder.js";
 
 function setup(fail = false) {
   const writes: StoredLog[] = [];
+  const stored = new Map<string, StoredLog>();
+  let landWrite: Promise<void> = Promise.resolve();
   const recorder = new DiagRecorder({
     ctx: "content",
     key: "diag:c:abcd",
@@ -16,11 +18,23 @@ function setup(fail = false) {
         if (!isStoredLog(log)) {
           throw new Error("recorder wrote a malformed log");
         }
+        await landWrite;
         writes.push(log);
+        stored.set("diag:c:abcd", log);
+      },
+      async remove(key) {
+        stored.delete(key);
       },
     },
   });
-  return { recorder, writes };
+  const holdWrites = () => {
+    let release: (() => void) | undefined;
+    landWrite = new Promise((resolve) => {
+      release = resolve;
+    });
+    return () => release?.();
+  };
+  return { recorder, writes, stored, holdWrites };
 }
 
 describe("DiagRecorder", () => {
@@ -79,6 +93,30 @@ describe("DiagRecorder", () => {
     await vi.advanceTimersByTimeAsync(20000);
     expect(writes).toHaveLength(0);
     expect(recorder.snapshot().events).toHaveLength(0);
+  });
+
+  it("disabling removes the stored log", async () => {
+    const { recorder, stored } = setup();
+    recorder.record("binding.unmatched", { seqLen: 1 });
+    await recorder.flush();
+    expect(stored.has("diag:c:abcd")).toBe(true);
+
+    recorder.setEnabled(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stored.has("diag:c:abcd")).toBe(false);
+  });
+
+  it("disabling during a write removes the log after the write lands", async () => {
+    const { recorder, stored, holdWrites } = setup();
+    const release = holdWrites();
+    recorder.record("binding.unmatched", { seqLen: 1 });
+    const flushed = recorder.flush();
+
+    recorder.setEnabled(false);
+    release();
+    await flushed;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stored.has("diag:c:abcd")).toBe(false);
   });
 
   it("stores meta with update time and dropped count", async () => {

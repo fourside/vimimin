@@ -16,15 +16,29 @@ import { createContentRecorder } from "./diag.js";
 declare const __E2E__: boolean;
 
 (async () => {
+  const diag = createContentRecorder();
+  const applySettings = (value: unknown) =>
+    diag.setEnabled(
+      parseSettings(value).enabled && !browser.extension.inIncognitoContext,
+    );
+  let settingsChanged = false;
+  browser.storage.onChanged.addListener((changes, area) => {
+    const change = changes[SETTINGS_KEY];
+    if (area === "local" && change) {
+      settingsChanged = true;
+      applySettings(change.newValue);
+    }
+  });
+
   let stored: Record<string, unknown> | null = null;
   try {
     stored = await browser.storage.local.get(["userConfig", SETTINGS_KEY]);
   } catch (e) {
     console.warn("vimimin: failed to read storage", e);
   }
-  const diag = createContentRecorder(
-    stored !== null && parseSettings(stored[SETTINGS_KEY]).enabled,
-  );
+  if (stored !== null && !settingsChanged) {
+    applySettings(stored[SETTINGS_KEY]);
+  }
 
   let keymap = defaultKeymap;
   let siteinfos = defaultSiteinfos;
@@ -87,16 +101,6 @@ declare const __E2E__: boolean;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       flush();
-    }
-  });
-
-  browser.storage.onChanged.addListener((changes, area) => {
-    const change = changes[SETTINGS_KEY];
-    if (area === "local" && change) {
-      diag.setEnabled(
-        parseSettings(change.newValue).enabled &&
-          !browser.extension.inIncognitoContext,
-      );
     }
   });
 

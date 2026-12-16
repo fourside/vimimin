@@ -1,7 +1,10 @@
 // Turning diagnostics off in the options page: settings, live recorders
 // (background and content scripts) and the log keys in storage.local.
 // Each await is a separate step; storage.onChanged events reach only the
-// listeners registered when the settings were written.
+// listeners registered when the settings were written. Every recorder listens
+// before it reads the settings, and a change it has seen wins over the read.
+// A recorder that sees diagnostics turned off removes its own log once its
+// writes have landed.
 module diagPurge {
   const CONTENT: Set[str]
   const MAX_TOGGLES: int
@@ -18,6 +21,8 @@ module diagPurge {
     dirty: bool,
     writing: bool,
     events: List[bool],
+    sawChange: bool,
+    removing: bool,
   }
 
   type Options = Settled | Listing | Removing
@@ -38,7 +43,7 @@ module diagPurge {
     logs' = Set(),
     recorders' = names.mapBy(_ => {
       phase: Idle, readValue: false, listening: false, enabled: false,
-      dirty: false, writing: false, events: [],
+      dirty: false, writing: false, events: [], sawChange: false, removing: false,
     }),
     options' = Settled,
     listed' = Set(),
@@ -50,13 +55,11 @@ module diagPurge {
     settingsOn' = settingsOn, options' = options, listed' = listed, toggles' = toggles,
   }
 
-  // background/diag.ts adds its onChanged listener while the settings read is
-  // pending; content/index.ts adds it after the read resolves.
   action start(r: str): bool = {
     val rec = recorders.get(r)
     all {
       rec.phase == Idle,
-      update(r, { ...rec, phase: Reading, listening: r == BACKGROUND }),
+      update(r, { ...rec, phase: Reading, listening: true }),
       logs' = logs,
     }
   }
@@ -74,12 +77,17 @@ module diagPurge {
     val rec = recorders.get(r)
     all {
       rec.phase == ReadDone,
-      update(r, { ...rec, phase: Running, listening: true, enabled: rec.readValue }),
+      update(r, {
+        ...rec,
+        phase: Running,
+        enabled: if (rec.sawChange) rec.enabled else rec.readValue,
+      }),
       logs' = logs,
     }
   }
 
-  // recorder.setEnabled(newValue): disabling clears the ring and the timer
+  // recorder.setEnabled(newValue): disabling clears the ring and the timer and
+  // schedules the removal of the stored log
   action receiveChange(r: str): bool = {
     val rec = recorders.get(r)
     all {
@@ -90,6 +98,8 @@ module diagPurge {
         events: rec.events.slice(1, rec.events.length()),
         enabled: on,
         dirty: rec.dirty and on,
+        sawChange: true,
+        removing: rec.removing or not(on),
       }),
       logs' = logs,
     }
@@ -124,6 +134,16 @@ module diagPurge {
       rec.writing,
       update(r, { ...rec, writing: false }),
       logs' = logs.union(Set(r)),
+    }
+  }
+
+  action removeOwnLog(r: str): bool = {
+    val rec = recorders.get(r)
+    all {
+      rec.removing,
+      not(rec.writing),
+      update(r, { ...rec, removing: false }),
+      logs' = logs.exclude(Set(r)),
     }
   }
 
@@ -173,6 +193,7 @@ module diagPurge {
       record(r),
       startWrite(r),
       writeLanded(r),
+      removeOwnLog(r),
     },
   }
 
@@ -180,7 +201,7 @@ module diagPurge {
     options == Settled,
     names.forall(r => {
       val rec = recorders.get(r)
-      rec.phase == Running and rec.events.length() == 0 and not(rec.writing)
+      rec.phase == Running and rec.events.length() == 0 and not(rec.writing) and not(rec.removing)
     }),
   }
 
@@ -196,5 +217,9 @@ module diagPurge {
 }
 
 module oneTab {
-  import diagPurge(CONTENT = Set("tab"), MAX_TOGGLES = 2).*
+  import diagPurge(CONTENT = Set("tab"), MAX_TOGGLES = 3).*
+}
+
+module twoTabs {
+  import diagPurge(CONTENT = Set("tab1", "tab2"), MAX_TOGGLES = 2).*
 }
