@@ -13,3 +13,4 @@ playwright-report/
 /.tlc/
 /dafny.sh
 /.dafny/
+/smt.sh

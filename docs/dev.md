@@ -67,6 +67,12 @@ node spec/hint_labels.conform.mjs out/hint_labels.js   # needs bignumber.js next
 
 Changing either TypeScript file means updating the mirrored Dafny code and re-running both.
 
+`spec/ldrize.smt2` checks `findItemScroll` (`src/core/ldrize.ts`) with an SMT solver: when items are stacked in DOM order, "next" and "prev" pick the nearest item, and none is skipped while each is taller than the threshold. Each `check-sat` is preceded by its expected result.
+
+```bash
+z3 spec/ldrize.smt2
+```
+
 ## Conventions
 
 - Unit tests are co-located: `foo.test.ts` next to `foo.ts` in `src/`
