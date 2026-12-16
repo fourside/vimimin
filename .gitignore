@@ -9,3 +9,5 @@ web-ext-artifacts/
 dev-profile/
 test-results/
 playwright-report/
+/tlc.sh
+/.tlc/
